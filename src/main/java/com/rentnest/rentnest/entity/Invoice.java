@@ -22,7 +22,6 @@ public class Invoice extends CompanyEntity {
     /** The first day of the month. */
     @Setter(AccessLevel.NONE)
     private LocalDate period;
-    @Setter(AccessLevel.NONE)
     private LocalDate dueDate;
     @Enumerated(EnumType.STRING)
     private InvoiceStatus status = InvoiceStatus.UNPAID;

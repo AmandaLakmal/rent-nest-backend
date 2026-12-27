@@ -3,6 +3,7 @@ package com.rentnest.rentnest.controller;
 import com.rentnest.rentnest.dto.common.PageResponse;
 import com.rentnest.rentnest.dto.lease.DeductionRequest;
 import com.rentnest.rentnest.dto.lease.DepositResponse;
+import com.rentnest.rentnest.dto.lease.EndingLeaseResponse;
 import com.rentnest.rentnest.dto.lease.InspectionRequest;
 import com.rentnest.rentnest.dto.lease.InspectionResponse;
 import com.rentnest.rentnest.dto.lease.LeaseOptionsResponse;
@@ -10,6 +11,7 @@ import com.rentnest.rentnest.dto.lease.LeaseRequest;
 import com.rentnest.rentnest.dto.lease.LeaseResponse;
 import com.rentnest.rentnest.dto.lease.LeaseSummaryResponse;
 import com.rentnest.rentnest.dto.lease.LeaseTerminateRequest;
+import com.rentnest.rentnest.dto.lease.RelistRequest;
 import com.rentnest.rentnest.entity.enums.LeaseStatus;
 import com.rentnest.rentnest.security.StaffOnly;
 import com.rentnest.rentnest.service.DeductionService;
@@ -50,6 +52,18 @@ public class LeaseController {
     @GetMapping("/options")
     public LeaseOptionsResponse options() {
         return leaseService.options();
+    }
+
+    @StaffOnly
+    @GetMapping("/ending")
+    public List<EndingLeaseResponse> ending() {
+        return leaseService.ending();
+    }
+
+    @StaffOnly
+    @PutMapping("/{id}/relist")
+    public LeaseResponse relist(@PathVariable Long id, @Valid @RequestBody RelistRequest body) {
+        return leaseService.relist(id, body.relist());
     }
 
     @GetMapping("/{id}")

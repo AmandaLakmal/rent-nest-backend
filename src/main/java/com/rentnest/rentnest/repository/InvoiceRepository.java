@@ -53,10 +53,36 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     @Query("select i from Invoice i" + JOINS + READABLE + " and i.status <> InvoiceStatus.PAID")
     List<Invoice> findOpen(PropertyScope scope);
 
+    /** Emails only, which have no logged-in user. */
+    @Query(FIELDS + JOINS + "i.id = :id and i.companyId = :companyId")
+    Optional<InvoiceRow> findStored(Long id, Long companyId);
+
     /** Locks the invoice, so its balance cannot change while a payment is checked. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select i from Invoice i where i.id = :id and i.companyId = :companyId")
     Optional<Invoice> findForChange(Long id, Long companyId);
+
+    /** The newest invoice of a lease, locked. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select i from Invoice i where i.companyId = :companyId and i.leaseId = :leaseId and i.period = ("
+            + "select max(j.period) from Invoice j where j.leaseId = :leaseId)")
+    Optional<Invoice> findNewest(Long companyId, Long leaseId);
+
+    /** Scheduled job only: unpaid invoices of every company that are due between these days. */
+    @Query("select i.id as id, i.companyId as companyId, l.tenantId as tenantId, i.dueDate as dueDate from Invoice i"
+            + " join Lease l on l.id = i.leaseId"
+            + " where i.status <> InvoiceStatus.PAID and i.dueDate between :from and :to order by i.id")
+    List<DueInvoice> findDue(LocalDate from, LocalDate to);
+
+    interface DueInvoice {
+        Long getId();
+
+        Long getCompanyId();
+
+        Long getTenantId();
+
+        LocalDate getDueDate();
+    }
 
     boolean existsByLeaseIdAndPeriod(Long leaseId, LocalDate period);
 

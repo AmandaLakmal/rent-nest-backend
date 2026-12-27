@@ -4,14 +4,19 @@ import com.rentnest.rentnest.entity.Invoice;
 import com.rentnest.rentnest.entity.InvoiceLine;
 import com.rentnest.rentnest.entity.Lease;
 import com.rentnest.rentnest.entity.Unit;
+import com.rentnest.rentnest.entity.UtilityBill;
 import com.rentnest.rentnest.entity.enums.InvoiceLineType;
+import com.rentnest.rentnest.entity.enums.InvoiceStatus;
 import com.rentnest.rentnest.entity.enums.LeaseStatus;
+import com.rentnest.rentnest.entity.enums.UtilityType;
 import com.rentnest.rentnest.repository.InvoiceLineRepository;
-import com.rentnest.rentnest.repository.InvoiceRepository;
 import com.rentnest.rentnest.repository.InvoiceRepository.OverdueInvoice;
+import com.rentnest.rentnest.repository.InvoiceRepository;
 import com.rentnest.rentnest.repository.LeaseRepository;
 import com.rentnest.rentnest.repository.PaymentRepository;
 import com.rentnest.rentnest.repository.UnitRepository;
+import com.rentnest.rentnest.repository.UtilityShareRepository.WaitingShare;
+import com.rentnest.rentnest.repository.UtilityShareRepository;
 import com.rentnest.rentnest.service.BillingService;
 import com.rentnest.rentnest.service.impl.InvoiceCalculator.Totals;
 import java.math.BigDecimal;
@@ -30,9 +35,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 @RequiredArgsConstructor
 public class BillingServiceImpl implements BillingService {
+    private static final int DAYS_TO_PAY = 7;
+
     private final InvoiceRepository invoiceRepository;
     private final InvoiceLineRepository lineRepository;
     private final PaymentRepository paymentRepository;
+    private final UtilityShareRepository shareRepository;
     private final LeaseRepository leaseRepository;
     private final UnitRepository unitRepository;
     private final InvoiceCalculator calculator;
@@ -53,6 +61,38 @@ public class BillingServiceImpl implements BillingService {
             lineRepository.save(new InvoiceLine(invoice, InvoiceLineType.RENT, rent.description(), rent.amount()));
             calculator.updateStatus(invoice);
         }
+        addShares(lease, today);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void addShares(Lease lease, LocalDate today) {
+        List<WaitingShare> waiting = shareRepository.findWaiting(lease.getCompanyId(), lease.getId());
+        if (waiting.isEmpty()) {
+            return;
+        }
+        invoiceRepository.findNewest(lease.getCompanyId(), lease.getId()).ifPresent(invoice -> {
+            boolean another = lease.getStatus() == LeaseStatus.ACTIVE
+                    && invoice.getPeriod().isBefore(lease.getEndDate().withDayOfMonth(1));
+            if (another && invoice.getDueDate().isBefore(today)) {
+                return; // The next bill gives the tenant more time.
+            }
+            if (invoice.getStatus() == InvoiceStatus.PAID) {
+                invoice.setDueDate(later(invoice.getDueDate(), today.plusDays(DAYS_TO_PAY)));
+            }
+            for (WaitingShare w : waiting) {
+                UtilityBill bill = w.getBill();
+                InvoiceLine line = lineRepository.save(new InvoiceLine(invoice, InvoiceLineType.UTILITY,
+                        "%s for %s, share of %s".formatted(name(bill.getType()), Texts.month(bill.getPeriod()),
+                                Texts.rupees(bill.getAmount())), w.getShare().getAmount()));
+                w.getShare().setInvoiceLineId(line.getId());
+            }
+            calculator.updateStatus(invoice);
+        });
+    }
+
+    static String name(UtilityType type) {
+        return type == UtilityType.WATER ? "Water" : "Electricity";
     }
 
     @Override

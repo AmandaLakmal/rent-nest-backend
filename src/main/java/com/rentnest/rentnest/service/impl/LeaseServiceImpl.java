@@ -1,6 +1,7 @@
 package com.rentnest.rentnest.service.impl;
 
 import com.rentnest.rentnest.dto.common.PageResponse;
+import com.rentnest.rentnest.dto.lease.EndingLeaseResponse;
 import com.rentnest.rentnest.dto.lease.LeaseOptionsResponse;
 import com.rentnest.rentnest.dto.lease.LeaseRequest;
 import com.rentnest.rentnest.dto.lease.LeaseResponse;
@@ -20,8 +21,8 @@ import com.rentnest.rentnest.mapper.LeaseMapper;
 import com.rentnest.rentnest.mapper.PropertyMapper;
 import com.rentnest.rentnest.repository.DepositDeductionRepository;
 import com.rentnest.rentnest.repository.LeaseClauseRepository;
-import com.rentnest.rentnest.repository.LeaseRepository;
 import com.rentnest.rentnest.repository.LeaseRepository.LeaseRow;
+import com.rentnest.rentnest.repository.LeaseRepository;
 import com.rentnest.rentnest.repository.PropertyRepository;
 import com.rentnest.rentnest.repository.UnitRepository;
 import com.rentnest.rentnest.repository.UserRepository;
@@ -50,6 +51,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 @RequiredArgsConstructor
 public class LeaseServiceImpl implements LeaseService {
+    private static final int WARNING_DAYS = 60;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH);
 
     private final LeaseRepository leaseRepository;
@@ -197,6 +199,26 @@ public class LeaseServiceImpl implements LeaseService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<EndingLeaseResponse> ending() {
+        LocalDate today = today();
+        return leaseRepository.findEnding(today, today.plusDays(WARNING_DAYS), PropertyScope.of(currentUser.get()))
+                .stream().map(row -> leaseMapper.toEnding(row, today)).toList();
+    }
+
+    @Override
+    @Transactional
+    public LeaseResponse relist(Long id, boolean relist) {
+        Lease lease = leaseFinder.forChange(id);
+        if (lease.getStatus() != LeaseStatus.ACTIVE) {
+            throw new BusinessRuleException("Only the unit of an active lease can be planned");
+        }
+        leaseFinder.checkNotRenewed(lease);
+        lease.setRelist(relist);
+        return get(id);
+    }
+
+    @Override
     @Transactional
     public LeaseResponse renew(Long id) {
         Lease old = leaseFinder.forChange(id);
@@ -253,13 +275,14 @@ public class LeaseServiceImpl implements LeaseService {
         }
     }
 
-    /** The unit is not listed by itself, so staff can prepare it first. */
+    /** The unit is listed by itself only when staff planned that. Otherwise they can prepare it first. */
     private void finish(Lease lease, LeaseStatus status) {
         lease.setStatus(status);
         leaseRepository.flush();
+        billingService.addShares(lease, today());
         if (!leaseRepository.existsByCompanyIdAndUnitIdAndStatus(lease.getCompanyId(), lease.getUnitId(),
                 LeaseStatus.ACTIVE)) {
-            unitOf(lease).setStatus(UnitStatus.UNLISTED);
+            unitOf(lease).setStatus(lease.isRelist() ? UnitStatus.AVAILABLE : UnitStatus.UNLISTED);
         }
     }
 

@@ -44,6 +44,10 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query(FIELDS + InvoiceRepository.JOINS + READABLE + " and y.id = :id")
     Optional<PaymentRow> findReadable(Long id, PropertyScope scope);
 
+    /** Emails only, which have no logged-in user. */
+    @Query(FIELDS + InvoiceRepository.JOINS + "y.id = :id and y.companyId = :companyId")
+    Optional<PaymentRow> findStored(Long id, Long companyId);
+
     /** Staff only. */
     @Query("select count(y) > 0 from Payment y join Invoice i on i.id = y.invoiceId" + InvoiceRepository.JOINS
             + "y.id = :id and " + VISIBLE)

@@ -8,4 +8,9 @@ public record AppProperties(String appDomain, String siteUrl, boolean logEmails,
     public boolean hasDomain() {
         return appDomain != null && !appDomain.isBlank();
     }
+
+    /** Where the users of one company work. In development everyone uses the same address. */
+    public String portalUrl(String subdomain) {
+        return hasDomain() ? "https://%s.%s".formatted(subdomain, appDomain) : siteUrl;
+    }
 }

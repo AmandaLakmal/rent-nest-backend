@@ -11,6 +11,7 @@ import com.rentnest.rentnest.integration.storage.FileStorage;
 import com.rentnest.rentnest.integration.storage.PhotoCleaner;
 import com.rentnest.rentnest.mapper.PropertyMapper;
 import com.rentnest.rentnest.repository.LeaseRepository;
+import com.rentnest.rentnest.repository.MaintenanceRequestRepository;
 import com.rentnest.rentnest.repository.StoredFileRepository;
 import com.rentnest.rentnest.repository.UnitPhotoRepository;
 import com.rentnest.rentnest.repository.UnitRepository;
@@ -45,6 +46,7 @@ public class FileServiceImpl implements FileService {
     private final UnitPhotoRepository photoRepository;
     private final UnitRepository unitRepository;
     private final LeaseRepository leaseRepository;
+    private final MaintenanceRequestRepository repairRepository;
     private final FileStorage storage;
     private final PhotoCleaner photoCleaner;
     private final CurrentUserProvider currentUser;
@@ -122,10 +124,10 @@ public class FileServiceImpl implements FileService {
     public FileContent open(Long fileId) {
         CurrentUser user = currentUser.get();
         PropertyScope scope = PropertyScope.of(user);
-        // Later file types (slips, repair photos) add their own check here. A file with no rule stays closed.
+        // Every kind of file has its own check here. A file with no rule stays closed.
         boolean allowed = photoRepository.findByFileIdAndCompanyId(fileId, user.companyId())
                 .map(photo -> unitRepository.findVisible(photo.getUnitId(), scope).isPresent())
-                .orElseGet(() -> leaseRepository.ownsFile(fileId, scope));
+                .orElseGet(() -> leaseRepository.ownsFile(fileId, scope) || repairRepository.ownsFile(fileId, scope));
         if (!allowed) {
             throw fileNotFound();
         }
