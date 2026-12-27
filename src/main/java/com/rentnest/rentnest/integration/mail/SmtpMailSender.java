@@ -1,5 +1,6 @@
 package com.rentnest.rentnest.integration.mail;
 
+import java.util.Locale;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.mail.SimpleMailMessage;
@@ -19,6 +20,10 @@ public class SmtpMailSender implements MailSender {
 
     @Override
     public void send(String to, String subject, String text) {
+        // Demo people have these addresses, and nobody can receive email there.
+        if (to.toLowerCase(Locale.ROOT).endsWith("@example.com")) {
+            return;
+        }
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
         message.setTo(to);
