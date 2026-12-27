@@ -36,6 +36,7 @@ build/
 .env
 *.env
 application-local.properties
+local.properties
 
 ### Local uploads ###
 /uploads/
