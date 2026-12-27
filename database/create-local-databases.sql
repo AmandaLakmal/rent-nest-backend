@@ -1,5 +1,5 @@
 -- Run once in MySQL Workbench as root. Change the password first,
--- and use the same one in the DB_PASSWORD environment variable.
+-- and write the same one after DB_PASSWORD= in local.properties.
 CREATE DATABASE IF NOT EXISTS rentnest      CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 CREATE DATABASE IF NOT EXISTS rentnest_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 

@@ -1,0 +1,16 @@
+# Copy this file to local.properties, then fill in your own values there.
+# Never write a real password in this example file: Git saves it.
+# Do not use quotes. Write a backslash in a password twice: \\
+
+# The password of the MySQL user "rentnest"
+DB_PASSWORD=
+
+# Only if port 8080 is in use
+#PORT=8081
+
+# Online payment (optional)
+#PAYHERE_MERCHANT_ID=
+#PAYHERE_MERCHANT_SECRET=
+
+# AI help (optional)
+#ANTHROPIC_API_KEY=
