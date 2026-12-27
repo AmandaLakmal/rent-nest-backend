@@ -40,6 +40,25 @@ class PropertyTests extends ApiTest {
     }
 
     @Test
+    void companyACannotSeeThePeopleOrTheAuditLogOfCompanyB() throws Exception {
+        MockHttpSession a = signUp("alpha");
+        MockHttpSession b = signUp("beta");
+        join(b, "m@beta.lk", "PROPERTY_MANAGER");
+        long unit = createUnit(b, createProperty(b, userId("admin@beta.lk")), "45000", "AVAILABLE");
+        putAs(b, "/api/units/" + unit, unitJson("47500", "AVAILABLE")).andExpect(status().isOk());
+
+        // Company B has something to hide.
+        getAs(b, "/api/audit-logs").andExpect(status().isOk()).andExpect(jsonPath("$.items", hasSize(1)));
+        getAs(b, "/api/properties/people").andExpect(jsonPath("$.managers", hasSize(1)));
+
+        getAs(a, "/api/audit-logs").andExpect(status().isOk()).andExpect(jsonPath("$.items", hasSize(0)));
+        getAs(a, "/api/properties/people").andExpect(status().isOk())
+                .andExpect(jsonPath("$.landlords", hasSize(1)))
+                .andExpect(jsonPath("$.landlords[0].id").value(userId("admin@alpha.lk")))
+                .andExpect(jsonPath("$.managers", hasSize(0)));
+    }
+
+    @Test
     void landlordsAndManagersSeeOnlyTheirOwnProperties() throws Exception {
         MockHttpSession admin = signUp("alpha");
         MockHttpSession landlord = join(admin, "l@alpha.lk", "LANDLORD");
