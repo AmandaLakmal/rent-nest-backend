@@ -1,0 +1,11 @@
+package com.rentnest.rentnest.dto.payment;
+
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotNull;
+import java.math.BigDecimal;
+
+public record OnlinePaymentRequest(
+        @NotNull(message = "Enter the amount") @DecimalMin(value = "0.01", message = "Enter an amount more than 0")
+        @Digits(integer = 10, fraction = 2, message = "Enter an amount such as 45000") BigDecimal amount) {
+}

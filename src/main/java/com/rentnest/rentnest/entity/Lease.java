@@ -34,6 +34,8 @@ public class Lease extends CompanyEntity {
     /** Set when staff end the lease early. The status changes after the last day. */
     private String terminationReason;
     private Long renewedFromId;
+    /** The first month that is billed. Set when the lease is activated. */
+    private LocalDate billingFrom;
 
     public Lease(Unit unit) {
         super(unit.getCompanyId());

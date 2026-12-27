@@ -17,6 +17,17 @@ The tables are created automatically. In development, emails and their links are
 
 If you change the port, start the frontend with the same one: `$env:BACKEND_URL = "http://localhost:8081"`.
 
+## Online payment (optional)
+
+Online payment stays hidden until both values are set. Get them from your PayHere sandbox account, under Integrations.
+
+```powershell
+$env:PAYHERE_MERCHANT_ID = "your merchant ID"
+$env:PAYHERE_MERCHANT_SECRET = "your merchant secret"
+```
+
+PayHere sends its answer to the live server, so a payment cannot be finished on `localhost`. Never put the secret in Git.
+
 ## Test
 
 ```powershell
@@ -28,4 +39,4 @@ Tests use only the `rentnest_test` database, and delete everything in it.
 
 ## Live server
 
-Set `SPRING_PROFILES_ACTIVE=prod`, `APP_DOMAIN`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `MAIL_HOST`, `MAIL_USERNAME` and `MAIL_PASSWORD`. The application refuses to start without `APP_DOMAIN`.
+Set `SPRING_PROFILES_ACTIVE=prod`, `APP_DOMAIN`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `MAIL_HOST`, `MAIL_USERNAME` and `MAIL_PASSWORD`. For online payment, also set `PAYHERE_MERCHANT_ID` and `PAYHERE_MERCHANT_SECRET`. For real payments, set `PAYHERE_CHECKOUT_URL` to the live PayHere address. The application refuses to start without `APP_DOMAIN`.

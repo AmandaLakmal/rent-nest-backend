@@ -38,7 +38,9 @@ public class SecurityConfig {
         });
 
         return http
-                .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfCookie))
+                .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfCookie)
+                        // PayHere cannot send our token. PaymentService checks its signature instead.
+                        .ignoringRequestMatchers("/api/public/payments/payhere/notify"))
                 .securityContext(context -> context.securityContextRepository(contexts))
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/api/public/**").permitAll()

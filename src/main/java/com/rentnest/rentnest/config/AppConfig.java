@@ -15,7 +15,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 @Configuration
 @EnableAsync
 @EnableScheduling
-@EnableConfigurationProperties(AppProperties.class)
+@EnableConfigurationProperties({AppProperties.class, PayHereProperties.class})
 public class AppConfig {
     public static final ZoneId SRI_LANKA = ZoneId.of("Asia/Colombo");
 

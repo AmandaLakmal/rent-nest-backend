@@ -29,6 +29,7 @@ import com.rentnest.rentnest.security.CurrentUser;
 import com.rentnest.rentnest.security.CurrentUserProvider;
 import com.rentnest.rentnest.security.PropertyScope;
 import com.rentnest.rentnest.service.AuditService;
+import com.rentnest.rentnest.service.BillingService;
 import com.rentnest.rentnest.service.LeaseService;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -58,6 +59,7 @@ public class LeaseServiceImpl implements LeaseService {
     private final PropertyRepository propertyRepository;
     private final UserRepository userRepository;
     private final AuditService auditService;
+    private final BillingService billingService;
     private final LeaseFinder leaseFinder;
     private final LeaseMapper leaseMapper;
     private final PropertyMapper propertyMapper;
@@ -150,6 +152,8 @@ public class LeaseServiceImpl implements LeaseService {
         checkFree(lease.getUnitId(), lease.getStartDate(), lease.getEndDate());
         lease.setStatus(LeaseStatus.ACTIVE);
         unit.setStatus(UnitStatus.OCCUPIED);
+        lease.setBillingFrom(today().withDayOfMonth(1));
+        billingService.bill(lease, today());
         if (lease.getRenewedFromId() != null) {
             Lease old = leaseRepository.findByIdAndCompanyId(lease.getRenewedFromId(), lease.getCompanyId())
                     .orElseThrow();
@@ -172,6 +176,7 @@ public class LeaseServiceImpl implements LeaseService {
         if (lease.getStartDate().isAfter(today())) {
             // Never started, so the old lease can be renewed again.
             lease.setRenewedFromId(null);
+            billingService.adjust(lease, lease.getStartDate().minusDays(1));
             finish(lease, LeaseStatus.TERMINATED);
             return get(id);
         }
@@ -184,6 +189,7 @@ public class LeaseServiceImpl implements LeaseService {
                     DATE.format(lease.getStartDate()), DATE.format(lease.getEndDate())));
         }
         lease.setEndDate(lastDay);
+        billingService.adjust(lease, lastDay);
         if (lastDay.isBefore(today())) {
             finish(lease, LeaseStatus.TERMINATED);
         }
