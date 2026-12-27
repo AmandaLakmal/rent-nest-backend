@@ -1,6 +1,9 @@
 package com.rentnest.rentnest.service;
 
 import com.rentnest.rentnest.dto.property.PhotoResponse;
+import java.util.List;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import org.springframework.core.io.Resource;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -8,6 +11,15 @@ import org.springframework.web.multipart.MultipartFile;
 public interface FileService {
     record FileContent(Resource resource, String contentType) {
     }
+
+    /**
+     * Stores a photo, then runs {@code save} with the new file ID in the same transaction. If that fails, the photo is
+     * removed again. Check permission before calling this.
+     */
+    <T> T savePhoto(MultipartFile file, Function<Long, T> save);
+
+    /** Runs {@code remove} in a transaction, then deletes the files whose IDs it returns. */
+    void deleteFiles(Supplier<List<Long>> remove);
 
     PhotoResponse addUnitPhoto(Long unitId, MultipartFile file);
 

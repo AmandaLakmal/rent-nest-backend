@@ -10,6 +10,7 @@ import com.rentnest.rentnest.exception.NotFoundException;
 import com.rentnest.rentnest.integration.storage.FileStorage;
 import com.rentnest.rentnest.integration.storage.PhotoCleaner;
 import com.rentnest.rentnest.mapper.PropertyMapper;
+import com.rentnest.rentnest.repository.LeaseRepository;
 import com.rentnest.rentnest.repository.StoredFileRepository;
 import com.rentnest.rentnest.repository.UnitPhotoRepository;
 import com.rentnest.rentnest.repository.UnitRepository;
@@ -20,6 +21,8 @@ import com.rentnest.rentnest.service.FileService;
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
@@ -37,6 +40,7 @@ public class FileServiceImpl implements FileService {
     private final StoredFileRepository fileRepository;
     private final UnitPhotoRepository photoRepository;
     private final UnitRepository unitRepository;
+    private final LeaseRepository leaseRepository;
     private final FileStorage storage;
     private final PhotoCleaner photoCleaner;
     private final CurrentUserProvider currentUser;
@@ -44,26 +48,14 @@ public class FileServiceImpl implements FileService {
     private final TransactionTemplate transaction;
 
     @Override
-    public PhotoResponse addUnitPhoto(Long unitId, MultipartFile file) {
+    public <T> T savePhoto(MultipartFile file, Function<Long, T> save) {
         CurrentUser user = currentUser.get();
-        findUnit(unitId, user);
         byte[] photo = photoCleaner.clean(bytes(file));
         String key = UUID.randomUUID() + ".jpg";
         storage.save(key, photo);
         try {
-            return transaction.execute(status -> {
-                // The lock keeps the limit correct when several photos arrive together.
-                Unit unit = unitRepository.findForChange(unitId, user.companyId())
-                        .orElseThrow(FileServiceImpl::unitNotFound);
-                List<UnitPhoto> photos = photoRepository.findByUnitIdInOrderBySortOrderAscIdAsc(List.of(unitId));
-                if (photos.size() >= MAX_PHOTOS) {
-                    throw new BusinessRuleException("A unit can have 10 photos. Remove one first");
-                }
-                int order = photos.isEmpty() ? 0 : photos.get(photos.size() - 1).getSortOrder() + 1;
-                StoredFile saved = fileRepository.save(new StoredFile(user.companyId(), user.id(), key,
-                        name(file), JPEG, photo.length));
-                return propertyMapper.toPhoto(photoRepository.save(new UnitPhoto(unit, saved.getId(), order)));
-            });
+            return transaction.execute(status -> save.apply(fileRepository.save(new StoredFile(user.companyId(),
+                    user.id(), key, name(file), JPEG, photo.length)).getId()));
         } catch (RuntimeException e) {
             storage.delete(key);
             throw e;
@@ -71,42 +63,68 @@ public class FileServiceImpl implements FileService {
     }
 
     @Override
+    public void deleteFiles(Supplier<List<Long>> remove) {
+        Long companyId = currentUser.get().companyId();
+        List<String> keys = transaction.execute(status -> remove.get().stream().map(id -> {
+            StoredFile file = fileRepository.findByIdAndCompanyId(id, companyId).orElseThrow();
+            fileRepository.delete(file);
+            return file.getStorageKey();
+        }).toList());
+        keys.forEach(storage::delete);
+    }
+
+    @Override
+    public PhotoResponse addUnitPhoto(Long unitId, MultipartFile file) {
+        findUnit(unitId, currentUser.get());
+        return savePhoto(file, fileId -> {
+            // The lock keeps the limit correct when several photos arrive together.
+            Unit unit = unitRepository.findForChange(unitId, currentUser.get().companyId())
+                    .orElseThrow(FileServiceImpl::unitNotFound);
+            List<UnitPhoto> photos = photoRepository.findByUnitIdInOrderBySortOrderAscIdAsc(List.of(unitId));
+            if (photos.size() >= MAX_PHOTOS) {
+                throw new BusinessRuleException("A unit can have 10 photos. Remove one first");
+            }
+            int order = photos.isEmpty() ? 0 : photos.get(photos.size() - 1).getSortOrder() + 1;
+            return propertyMapper.toPhoto(photoRepository.save(new UnitPhoto(unit, fileId, order)));
+        });
+    }
+
+    @Override
     public void deleteUnitPhoto(Long unitId, Long photoId) {
-        String key = transaction.execute(status -> {
+        deleteFiles(() -> {
             findUnit(unitId, currentUser.get());
             UnitPhoto photo = photoRepository.findByIdAndUnitId(photoId, unitId)
                     .orElseThrow(FileServiceImpl::fileNotFound);
-            StoredFile file = fileRepository.findByIdAndCompanyId(photo.getFileId(), photo.getCompanyId())
-                    .orElseThrow();
             photoRepository.delete(photo);
             photoRepository.flush();
-            fileRepository.delete(file);
-            return file.getStorageKey();
+            return List.of(photo.getFileId());
         });
-        storage.delete(key);
     }
 
     @Override
     public FileContent open(Long fileId) {
         CurrentUser user = currentUser.get();
+        PropertyScope scope = PropertyScope.of(user);
         // Later file types (slips, repair photos) add their own check here. A file with no rule stays closed.
-        UnitPhoto photo = photoRepository.findByFileIdAndCompanyId(fileId, user.companyId())
-                .orElseThrow(FileServiceImpl::fileNotFound);
-        unitRepository.findVisible(photo.getUnitId(), PropertyScope.of(user))
-                .orElseThrow(FileServiceImpl::fileNotFound);
-        return content(photo);
+        boolean allowed = photoRepository.findByFileIdAndCompanyId(fileId, user.companyId())
+                .map(photo -> unitRepository.findVisible(photo.getUnitId(), scope).isPresent())
+                .orElseGet(() -> leaseRepository.ownsFile(fileId, scope));
+        if (!allowed) {
+            throw fileNotFound();
+        }
+        return content(fileId, user.companyId());
     }
 
     @Override
     public FileContent openPublicPhoto(Long unitId, Long photoId) {
         return unitRepository.findPublic(unitId)
                 .flatMap(unit -> photoRepository.findByIdAndUnitId(photoId, unitId))
-                .map(this::content)
+                .map(photo -> content(photo.getFileId(), photo.getCompanyId()))
                 .orElseThrow(FileServiceImpl::fileNotFound);
     }
 
-    private FileContent content(UnitPhoto photo) {
-        StoredFile file = fileRepository.findByIdAndCompanyId(photo.getFileId(), photo.getCompanyId()).orElseThrow();
+    private FileContent content(Long fileId, Long companyId) {
+        StoredFile file = fileRepository.findByIdAndCompanyId(fileId, companyId).orElseThrow();
         Resource resource = storage.open(file.getStorageKey());
         if (!resource.exists()) {
             throw fileNotFound();
