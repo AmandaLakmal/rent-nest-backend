@@ -19,3 +19,6 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/rentnest_test?createDatabaseIfNotExist=t
 
 # AI help (optional)
 #ANTHROPIC_API_KEY=
+
+# Demo companies and logins (optional, at least 8 characters). See the README.
+#DEMO_PASSWORD=

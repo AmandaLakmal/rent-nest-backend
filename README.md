@@ -41,6 +41,27 @@ ANTHROPIC_API_KEY=your key
 
 Never put the key in Git.
 
+## Demo data (optional)
+
+Write a password of at least 8 characters in `local.properties`, then restart the backend:
+
+```properties
+DEMO_PASSWORD=your demo password
+```
+
+This adds two demo companies with six months of bills, once. Every login uses this password:
+
+| Email | Who |
+|---|---|
+| `admin@example.com` | Company admin. Keep this one private |
+| `landlord@example.com` | Landlord |
+| `manager@example.com` | Property manager |
+| `tenant@example.com` | Tenant |
+| `worker@example.com` | Worker |
+| `admin2@example.com` | Admin of the second company, which cannot see the first |
+
+Changing `DEMO_PASSWORD` later does not change the logins. The data gets old, so add it shortly before you show it. The live server never sends email to `@example.com`.
+
 ## Test
 
 ```powershell
