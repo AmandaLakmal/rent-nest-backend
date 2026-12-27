@@ -2,6 +2,7 @@ package com.rentnest.rentnest.service;
 
 import com.rentnest.rentnest.dto.common.PageResponse;
 import com.rentnest.rentnest.dto.property.PhotoResponse;
+import com.rentnest.rentnest.dto.repair.RepairAnswerRequest;
 import com.rentnest.rentnest.dto.repair.RepairAssignRequest;
 import com.rentnest.rentnest.dto.repair.RepairFilter;
 import com.rentnest.rentnest.dto.repair.RepairOptionsResponse;
@@ -26,6 +27,9 @@ public interface MaintenanceService {
     RepairResponse changeStatus(Long id, RepairStatusRequest request);
 
     RepairResponse update(Long id, RepairUpdateRequest request);
+
+    /** Answers the question of the AI repair helper, once. */
+    RepairResponse answer(Long id, RepairAnswerRequest request);
 
     PhotoResponse addPhoto(Long id, MultipartFile file);
 }

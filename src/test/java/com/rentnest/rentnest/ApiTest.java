@@ -90,7 +90,7 @@ abstract class ApiTest {
     void cleanDatabase() {
         assertThat(jdbc.queryForObject("select database()", String.class)).endsWith("_test");
         jdbc.update("update leases set renewed_from_id = null");
-        for (String table : List.of("audit_logs", "notifications", "maintenance_history",
+        for (String table : List.of("audit_logs", "notifications", "ai_usage", "repair_suggestions", "maintenance_history",
                 "maintenance_photos", "maintenance_requests", "utility_shares", "utility_bills", "payments", "invoice_lines", "invoices",
                 "deposit_deductions", "inspection_photos", "inspection_items",
                 "inspections", "lease_clauses", "leases", "enquiries", "unit_photos", "files", "units", "property_managers",

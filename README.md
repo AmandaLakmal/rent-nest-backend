@@ -28,6 +28,17 @@ $env:PAYHERE_MERCHANT_SECRET = "your merchant secret"
 
 PayHere sends its answer to the live server, so a payment cannot be finished on `localhost`. Never put the secret in Git.
 
+## AI help (optional)
+
+The repair helper and the lease explainer stay hidden until a key is set. Get one at platform.claude.com. Every call costs a little money.
+
+```powershell
+$env:ANTHROPIC_API_KEY = "your key"
+$env:ANTHROPIC_MODEL = "claude-opus-5-6"   # only to use another model
+```
+
+Never put the key in Git.
+
 ## Test
 
 ```powershell
@@ -39,4 +50,4 @@ Tests use only the `rentnest_test` database, and delete everything in it.
 
 ## Live server
 
-Set `SPRING_PROFILES_ACTIVE=prod`, `APP_DOMAIN`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `MAIL_HOST`, `MAIL_USERNAME` and `MAIL_PASSWORD`. For online payment, also set `PAYHERE_MERCHANT_ID` and `PAYHERE_MERCHANT_SECRET`. For real payments, set `PAYHERE_CHECKOUT_URL` to the live PayHere address. The application refuses to start without `APP_DOMAIN`.
+Set `SPRING_PROFILES_ACTIVE=prod`, `APP_DOMAIN`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `MAIL_HOST`, `MAIL_USERNAME` and `MAIL_PASSWORD`. For online payment, also set `PAYHERE_MERCHANT_ID` and `PAYHERE_MERCHANT_SECRET`. For AI help, set `ANTHROPIC_API_KEY`. For real payments, set `PAYHERE_CHECKOUT_URL` to the live PayHere address. The application refuses to start without `APP_DOMAIN`.
