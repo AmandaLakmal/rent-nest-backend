@@ -1,6 +1,9 @@
 package com.rentnest.rentnest.repository;
 
 import com.rentnest.rentnest.entity.User;
+import com.rentnest.rentnest.entity.enums.Role;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -10,6 +13,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Page<User> findByCompanyId(Long companyId, Pageable pageable);
 
     Optional<User> findByIdAndCompanyId(Long id, Long companyId);
+
+    List<User> findByCompanyIdAndIdIn(Long companyId, Collection<Long> ids);
+
+    List<User> findByCompanyIdAndRoleInAndActiveTrueOrderByFullName(Long companyId, Collection<Role> roles);
 
     /** Login and password reset only, where the company is not known yet. */
     Optional<User> findByEmail(String email);

@@ -15,25 +15,33 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 @RequiredArgsConstructor
 public class RateLimitFilter extends OncePerRequestFilter {
+    private static final String ENQUIRIES = "/api/public/listings/enquiries";
     private static final Map<String, Integer> LIMITS = Map.of(
             "/api/auth/login", 30,
             "/api/auth/forgot-password", 5,
             "/api/auth/reset-password", 20,
             "/api/auth/accept-invite", 20,
-            "/api/public/companies", 10);
+            "/api/public/companies", 10,
+            ENQUIRIES, 10);
 
     private final RateLimiter rateLimiter;
     private final JsonErrorWriter errors;
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !"POST".equals(request.getMethod()) || !LIMITS.containsKey(request.getRequestURI());
+        return !"POST".equals(request.getMethod()) || !LIMITS.containsKey(limitKey(request));
+    }
+
+    /** Enquiries about every listing count together. */
+    private static String limitKey(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return path.startsWith("/api/public/listings/") && path.endsWith("/enquiries") ? ENQUIRIES : path;
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String path = request.getRequestURI();
+        String path = limitKey(request);
         try {
             rateLimiter.check(path + "|" + request.getRemoteAddr(), LIMITS.get(path));
         } catch (TooManyAttemptsException e) {

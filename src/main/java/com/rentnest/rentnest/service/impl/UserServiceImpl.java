@@ -18,7 +18,6 @@ import com.rentnest.rentnest.service.AccountLinkService;
 import com.rentnest.rentnest.service.UserService;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,8 +25,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
-    private static final int MAX_PAGE_SIZE = 100;
-
     private final UserRepository userRepository;
     private final AccountLinkService accountLinkService;
     private final CurrentUserProvider currentUser;
@@ -36,10 +33,8 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<UserResponse> list(int page, int size) {
-        PageRequest request = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
-                Sort.by("fullName", "id"));
-        return PageResponse.of(
-                userRepository.findByCompanyId(currentUser.get().companyId(), request), userMapper::toResponse);
+        return PageResponse.of(userRepository.findByCompanyId(currentUser.get().companyId(),
+                PageResponse.request(page, size, Sort.by("fullName", "id"))), userMapper::toResponse);
     }
 
     @Override
