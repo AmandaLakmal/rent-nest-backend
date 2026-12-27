@@ -37,6 +37,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         String message = switch (status.value()) {
             case 404 -> "Not found";
             case 405 -> "This action is not allowed";
+            case 413 -> "This file is larger than 5 MB. Choose a smaller one";
             default -> "The request is not valid";
         };
         return ResponseEntity.status(status).headers(headers).body(new ErrorResponse(status.value(), message));

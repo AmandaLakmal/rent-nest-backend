@@ -1,0 +1,185 @@
+package com.rentnest.rentnest;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.stream.Stream;
+import javax.imageio.ImageIO;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.ResultActions;
+
+class ListingTests extends ApiTest {
+    private static final String LISTINGS = "/api/public/listings";
+
+    @TempDir
+    static Path uploads;
+
+    private MockHttpSession admin;
+    private long property;
+    private long unit;
+
+    @DynamicPropertySource
+    static void uploadFolder(DynamicPropertyRegistry registry) {
+        registry.add("rentnest.upload-dir", uploads::toString);
+    }
+
+    @BeforeEach
+    void oneListing() throws Exception {
+        admin = signUp("alpha");
+        property = createProperty(admin, userId("admin@alpha.lk"));
+        unit = createUnit(admin, property, "45000", "AVAILABLE");
+    }
+
+    @Test
+    void visitorsSeeOnlyAvailableUnits() throws Exception {
+        createUnit(admin, property, "10000", "UNLISTED");
+        long rented = createUnit(admin, property, "20000", "AVAILABLE");
+        jdbc.update("update units set status = 'OCCUPIED' where id = ?", rented);
+
+        getAs(null, LISTINGS).andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].title").value("Annexe in Nugegoda"));
+        getAs(null, LISTINGS + "/" + rented).andExpect(status().isNotFound());
+        getAs(null, LISTINGS + "/areas").andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void theAddressAndInternalNamesAreNeverPublic() throws Exception {
+        for (String path : new String[] {LISTINGS, LISTINGS + "/" + unit}) {
+            assertThat(getAs(null, path).andReturn().getResponse().getContentAsString())
+                    .contains("45000").doesNotContain("Secret Lane", "Lake House", "Annexe A", "Nimal", "alpha.lk");
+        }
+    }
+
+    @Test
+    void filtersCombine() throws Exception {
+        getAs(null, LISTINGS + "?area=nugegoda&type=ANNEXE&maxRent=45000").andExpect(jsonPath("$.totalItems").value(1));
+        getAs(null, LISTINGS + "?maxRent=44999").andExpect(jsonPath("$.totalItems").value(0));
+        getAs(null, LISTINGS + "?type=SHOP").andExpect(jsonPath("$.totalItems").value(0));
+        getAs(null, LISTINGS + "?area=Kotte").andExpect(jsonPath("$.totalItems").value(0));
+        getAs(null, LISTINGS + "?type=CASTLE").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void anEnquiryNeedsAWayToAnswerAndReachesTheCompany() throws Exception {
+        String path = LISTINGS + "/" + unit + "/enquiries";
+        postAs(null, path, "{\"name\":\"Ruwan\",\"message\":\"Is it free?\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.phone").exists());
+        postAs(null, path, "{\"name\":\"Ruwan\",\"phone\":\"\",\"email\":\"r@x.lk\",\"message\":\"Is it free?\"}")
+                .andExpect(status().isCreated());
+
+        long id = ((Number) JsonPath.read(getAs(admin, "/api/enquiries?status=NEW")
+                .andExpect(jsonPath("$.items[0].name").value("Ruwan"))
+                .andExpect(jsonPath("$.items[0].unitName").value("Annexe A"))
+                .andReturn().getResponse().getContentAsString(), "$.items[0].id")).longValue();
+        putAs(admin, "/api/enquiries/" + id, "{\"status\":\"CONTACTED\"}").andExpect(status().isOk());
+        getAs(admin, "/api/enquiries?status=NEW").andExpect(jsonPath("$.items", hasSize(0)));
+    }
+
+    @Test
+    void enquiriesAreLimitedAndNeedAnAvailableUnit() throws Exception {
+        String body = "{\"name\":\"R\",\"phone\":\"0771234567\",\"message\":\"Hi\"}";
+        for (int i = 0; i < 10; i++) {
+            postAs(null, LISTINGS + "/" + (999_000 + i) + "/enquiries", body).andExpect(status().isNotFound());
+        }
+        postAs(null, LISTINGS + "/" + unit + "/enquiries", body).andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void aPhotoIsRebuiltWithoutHiddenData() throws Exception {
+        byte[] original = withHiddenText(jpeg(2400, 1200), "GPS 6.8649N 79.8997E");
+        long photo = idOf(upload(admin, unit, original).andExpect(status().isCreated()));
+
+        byte[] shown = getAs(null, LISTINGS + "/" + unit + "/photos/" + photo).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(new String(original, StandardCharsets.ISO_8859_1)).contains("GPS 6.8649N");
+        assertThat(new String(shown, StandardCharsets.ISO_8859_1)).doesNotContain("GPS");
+        BufferedImage picture = ImageIO.read(new ByteArrayInputStream(shown));
+        assertThat(picture.getWidth()).isEqualTo(1600);
+        assertThat(picture.getHeight()).isEqualTo(800);
+    }
+
+    @Test
+    void photosFollowThePermissionOfTheirUnit() throws Exception {
+        long photo = idOf(upload(admin, unit, jpeg(20, 20)));
+        Long file = jdbc.queryForObject("select id from files", Long.class);
+        MockHttpSession other = signUp("beta");
+        MockHttpSession tenant = join(admin, "t@alpha.lk", "TENANT");
+
+        getAs(admin, "/api/files/" + file).andExpect(status().isOk());
+        getAs(null, "/api/files/" + file).andExpect(status().isUnauthorized());
+        getAs(other, "/api/files/" + file).andExpect(status().isNotFound());
+        getAs(tenant, "/api/files/" + file).andExpect(status().isNotFound());
+        upload(other, unit, jpeg(20, 20)).andExpect(status().isNotFound());
+        deleteAs(other, "/api/units/" + unit + "/photos/" + photo).andExpect(status().isNotFound());
+
+        putAs(admin, "/api/units/" + unit, unitJson("45000", "UNLISTED"));
+        getAs(null, LISTINGS + "/" + unit + "/photos/" + photo).andExpect(status().isNotFound());
+        getAs(admin, "/api/files/" + file).andExpect(status().isOk());
+    }
+
+    @Test
+    void onlyRealPicturesAreAcceptedAndNothingIsLeftBehind() throws Exception {
+        long before = storedFiles();
+        upload(admin, unit, "<script>alert(1)</script>".getBytes()).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.file").value("Choose a JPG or PNG photo"));
+        upload(admin, unit, new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0, 1, 2}).andExpect(status().isBadRequest());
+        upload(admin, unit, new byte[0]).andExpect(status().isBadRequest());
+
+        long photo = 0;
+        for (int i = 0; i < 10; i++) {
+            photo = idOf(upload(admin, unit, jpeg(10, 10)).andExpect(status().isCreated()));
+        }
+        upload(admin, unit, jpeg(10, 10)).andExpect(status().isUnprocessableContent());
+        assertThat(storedFiles()).isEqualTo(before + 10);
+        deleteAs(admin, "/api/units/" + unit + "/photos/" + photo).andExpect(status().isNoContent());
+        assertThat(storedFiles()).isEqualTo(before + 9);
+        assertThat(jdbc.queryForObject("select count(*) from files", Integer.class)).isEqualTo(9);
+    }
+
+    private ResultActions upload(MockHttpSession session, long unitId, byte[] content) throws Exception {
+        return send(multipart("/api/units/" + unitId + "/photos")
+                .file(new MockMultipartFile("file", "../../photo.jpg", "image/jpeg", content)), session, null);
+    }
+
+    private static long storedFiles() throws Exception {
+        try (Stream<Path> files = Files.list(uploads)) {
+            return files.count();
+        }
+    }
+
+    private static byte[] jpeg(int width, int height) throws Exception {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), "jpg", output);
+        return output.toByteArray();
+    }
+
+    /** Adds a comment block after the first two bytes, in the place where phones save hidden data. */
+    private static byte[] withHiddenText(byte[] jpeg, String text) {
+        byte[] hidden = text.getBytes(StandardCharsets.US_ASCII);
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        output.write(jpeg, 0, 2);
+        output.write(0xFF);
+        output.write(0xFE);
+        output.write(0);
+        output.write(hidden.length + 2);
+        output.writeBytes(hidden);
+        output.write(jpeg, 2, jpeg.length - 2);
+        return output.toByteArray();
+    }
+}

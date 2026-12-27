@@ -2,12 +2,14 @@ package com.rentnest.rentnest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import com.rentnest.rentnest.integration.mail.MailSender;
 import com.jayway.jsonpath.JsonPath;
+import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadLocalRandom;
@@ -27,7 +29,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 
 /** Base for tests that send real requests through security, services and MySQL. */
 @SpringBootTest
@@ -70,15 +72,16 @@ abstract class ApiTest {
     @BeforeEach
     void cleanDatabase() {
         assertThat(jdbc.queryForObject("select database()", String.class)).endsWith("_test");
-        jdbc.update("delete from user_tokens");
-        jdbc.update("delete from users");
-        jdbc.update("delete from companies");
+        for (String table : List.of("audit_logs", "enquiries", "unit_photos", "files", "units", "property_managers",
+                "properties", "user_tours", "user_tokens", "users", "companies")) {
+            jdbc.update("delete from " + table);
+        }
         mail.sent.clear();
         ThreadLocalRandom random = ThreadLocalRandom.current();
         address = "10.%d.%d.%d".formatted(random.nextInt(256), random.nextInt(256), random.nextInt(256));
     }
 
-    ResultActions send(MockHttpServletRequestBuilder request, MockHttpSession session, String json) throws Exception {
+    ResultActions send(AbstractMockHttpServletRequestBuilder<?> request, MockHttpSession session, String json) throws Exception {
         if (session != null) {
             request.session(session);
         }
@@ -101,6 +104,45 @@ abstract class ApiTest {
 
     ResultActions putAs(MockHttpSession session, String path, String json) throws Exception {
         return send(put(path), session, json);
+    }
+
+    ResultActions deleteAs(MockHttpSession session, String path) throws Exception {
+        return send(delete(path), session, null);
+    }
+
+    static long idOf(ResultActions actions) throws Exception {
+        return ((Number) JsonPath.read(actions.andReturn().getResponse().getContentAsString(), "$.id")).longValue();
+    }
+
+    /** Creates a user, accepts the invite and returns the new user's session. */
+    MockHttpSession join(MockHttpSession admin, String email, String role) throws Exception {
+        createUser(admin, email, role);
+        postAs(null, "/api/auth/accept-invite", tokenJson(mail.next().token(), PASSWORD));
+        return login(email, PASSWORD);
+    }
+
+    long userId(String email) {
+        return jdbc.queryForObject("select id from users where email = ?", Long.class, email);
+    }
+
+    static String propertyJson(long landlordId) {
+        return """
+                {"name":"Lake House","address":"12 Secret Lane, Nugegoda","area":"Nugegoda","landlordId":%d}"""
+                .formatted(landlordId);
+    }
+
+    long createProperty(MockHttpSession session, long landlordId) throws Exception {
+        return idOf(postAs(session, "/api/properties", propertyJson(landlordId)));
+    }
+
+    static String unitJson(String rent, String status) {
+        return """
+                {"name":"Annexe A","type":"ANNEXE","bedrooms":1,"bathrooms":1,"monthlyRent":%s,"status":"%s"}"""
+                .formatted(rent, status);
+    }
+
+    long createUnit(MockHttpSession session, long propertyId, String rent, String status) throws Exception {
+        return idOf(postAs(session, "/api/properties/" + propertyId + "/units", unitJson(rent, status)));
     }
 
     static String signUpJson(String subdomain, String email) {
