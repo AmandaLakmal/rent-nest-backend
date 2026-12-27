@@ -3,6 +3,7 @@ package com.rentnest.rentnest.service.impl;
 import com.rentnest.rentnest.dto.common.PageResponse;
 import com.rentnest.rentnest.dto.property.PersonResponse;
 import com.rentnest.rentnest.dto.property.PhotoResponse;
+import com.rentnest.rentnest.dto.repair.RepairAnswerRequest;
 import com.rentnest.rentnest.dto.repair.RepairAssignRequest;
 import com.rentnest.rentnest.dto.repair.RepairFilter;
 import com.rentnest.rentnest.dto.repair.RepairOptionsResponse;
@@ -14,6 +15,7 @@ import com.rentnest.rentnest.dto.repair.RepairUpdateRequest;
 import com.rentnest.rentnest.entity.MaintenanceHistory;
 import com.rentnest.rentnest.entity.MaintenancePhoto;
 import com.rentnest.rentnest.entity.MaintenanceRequest;
+import com.rentnest.rentnest.entity.RepairSuggestion;
 import com.rentnest.rentnest.entity.Unit;
 import com.rentnest.rentnest.entity.User;
 import com.rentnest.rentnest.entity.enums.NotificationType;
@@ -34,6 +36,7 @@ import com.rentnest.rentnest.repository.MaintenancePhotoRepository;
 import com.rentnest.rentnest.repository.MaintenanceRequestRepository;
 import com.rentnest.rentnest.repository.MaintenanceRequestRepository.RepairRow;
 import com.rentnest.rentnest.repository.PropertyRepository;
+import com.rentnest.rentnest.repository.RepairSuggestionRepository;
 import com.rentnest.rentnest.repository.UnitRepository;
 import com.rentnest.rentnest.repository.UserRepository;
 import com.rentnest.rentnest.security.CurrentUser;
@@ -63,6 +66,7 @@ public class MaintenanceServiceImpl implements MaintenanceService {
     private final MaintenanceRequestRepository repairRepository;
     private final MaintenancePhotoRepository photoRepository;
     private final MaintenanceHistoryRepository historyRepository;
+    private final RepairSuggestionRepository suggestionRepository;
     private final LeaseRepository leaseRepository;
     private final UnitRepository unitRepository;
     private final PropertyRepository propertyRepository;
@@ -94,7 +98,8 @@ public class MaintenanceServiceImpl implements MaintenanceService {
                 history.stream().map(MaintenanceHistory::getChangedBy).collect(Collectors.toSet())).stream()
                 .collect(Collectors.toMap(User::getId, User::getFullName));
         return repairMapper.toResponse(row, photoRepository.findByCompanyIdAndRequestIdOrderById(companyId, id),
-                history, names, isTenant());
+                history, names, suggestionRepository.findByCompanyIdAndRequestId(companyId, id).orElse(null),
+                isTenant());
     }
 
     @Override
@@ -205,6 +210,23 @@ public class MaintenanceServiceImpl implements MaintenanceService {
         if (request.cost() != null) {
             repair.setCost(request.cost());
         }
+        return get(id);
+    }
+
+    @Override
+    @Transactional
+    public RepairResponse answer(Long id, RepairAnswerRequest request) {
+        MaintenanceRequest repair = findForChange(id);
+        RepairSuggestion suggestion = suggestionRepository.findByCompanyIdAndRequestId(repair.getCompanyId(), id)
+                .filter(s -> s.getQuestion() != null)
+                .orElseThrow(() -> new BusinessRuleException("This repair has no question to answer"));
+        if (suggestion.getAnswer() != null) {
+            throw new ConflictException("This question was already answered");
+        }
+        if (repair.getStatus() == RepairStatus.CLOSED) {
+            throw new BusinessRuleException("This repair is closed");
+        }
+        suggestion.setAnswer(request.answer().trim());
         return get(id);
     }
 

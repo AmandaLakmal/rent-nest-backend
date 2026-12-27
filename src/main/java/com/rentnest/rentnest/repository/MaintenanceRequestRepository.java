@@ -9,7 +9,10 @@ import com.rentnest.rentnest.entity.User;
 import com.rentnest.rentnest.entity.enums.RepairStatus;
 import com.rentnest.rentnest.security.PropertyScope;
 import jakarta.persistence.LockModeType;
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -48,6 +51,24 @@ public interface MaintenanceRequestRepository extends JpaRepository<MaintenanceR
     /** Emails only, which have no logged-in user. */
     @Query(FIELDS + "r.id = :id and r.companyId = :companyId")
     Optional<RepairRow> findStored(Long id, Long companyId);
+
+    /** Staff only. Costs of finished work, by the time it was last marked as fixed. */
+    @Query("select p.id as propertyId, p.name as propertyName, sum(r.cost) as amount" + REPAIRS + VISIBLE
+            + " and r.cost > 0 and r.status in (RepairStatus.FIXED, RepairStatus.CLOSED)"
+            + " and (:propertyId is null or p.id = :propertyId)"
+            + " and (select max(h.createdAt) from MaintenanceHistory h where h.requestId = r.id"
+            + " and h.newStatus = RepairStatus.FIXED) >= :from"
+            + " and (select max(h.createdAt) from MaintenanceHistory h where h.requestId = r.id"
+            + " and h.newStatus = RepairStatus.FIXED) < :until group by p.id, p.name")
+    List<CostRow> sumCosts(Instant from, Instant until, Long propertyId, PropertyScope scope);
+
+    interface CostRow {
+        Long getPropertyId();
+
+        String getPropertyName();
+
+        BigDecimal getAmount();
+    }
 
     /** Lock it first, then check the permission, so the check sees the newest worker and status. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

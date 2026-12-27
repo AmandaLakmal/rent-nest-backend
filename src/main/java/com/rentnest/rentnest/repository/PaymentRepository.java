@@ -11,6 +11,8 @@ import com.rentnest.rentnest.entity.User;
 import com.rentnest.rentnest.entity.enums.PaymentStatus;
 import com.rentnest.rentnest.security.PropertyScope;
 import jakarta.persistence.LockModeType;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -62,6 +64,26 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select y from Payment y where y.providerReference = :reference and y.method = PaymentMethod.PAYHERE")
     Optional<Payment> findForNotice(String reference);
+
+    /** Confirmed payments by the day they were paid, for each property and month. */
+    @Query("select p.id as propertyId, p.name as propertyName, year(y.paidOn) as year, month(y.paidOn) as month,"
+            + " sum(y.amount) as amount from Payment y join Invoice i on i.id = y.invoiceId" + InvoiceRepository.JOINS
+            + VISIBLE + " and y.status = PaymentStatus.CONFIRMED and y.paidOn between :from and :to"
+            + " and (:propertyId is null or p.id = :propertyId)"
+            + " group by p.id, p.name, year(y.paidOn), month(y.paidOn)")
+    List<IncomeRow> sumIncome(LocalDate from, LocalDate to, Long propertyId, PropertyScope scope);
+
+    interface IncomeRow {
+        Long getPropertyId();
+
+        String getPropertyName();
+
+        int getYear();
+
+        int getMonth();
+
+        BigDecimal getAmount();
+    }
 
     /** Use only with invoices that were already checked. */
     List<Payment> findByInvoiceIdInOrderById(Collection<Long> invoiceIds);

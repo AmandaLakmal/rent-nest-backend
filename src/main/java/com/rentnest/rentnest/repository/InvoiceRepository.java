@@ -1,6 +1,7 @@
 package com.rentnest.rentnest.repository;
 
 import static com.rentnest.rentnest.repository.LeaseRepository.READABLE;
+import static com.rentnest.rentnest.security.PropertyScope.VISIBLE;
 
 import com.rentnest.rentnest.entity.Invoice;
 import com.rentnest.rentnest.entity.Lease;
@@ -52,6 +53,43 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     @Query("select i from Invoice i" + JOINS + READABLE + " and i.status <> InvoiceStatus.PAID")
     List<Invoice> findOpen(PropertyScope scope);
+
+    /** Staff only. Bills still to pay. */
+    @Query(FIELDS + JOINS + VISIBLE + " and i.status <> InvoiceStatus.PAID"
+            + " and (:propertyId is null or p.id = :propertyId)")
+    List<InvoiceRow> findOpen(Long propertyId, PropertyScope scope);
+
+    /** Staff only. */
+    @Query(FIELDS + JOINS + VISIBLE + " and i.period = :period order by i.dueDate, i.id")
+    List<InvoiceRow> findOfMonth(LocalDate period, PropertyScope scope);
+
+    /** Staff only. Paid bills of tenants who live there now, with the day they were finished, the newest first. */
+    @Query("select l.id as leaseId, t.id as tenantId, u.id as unitId, t.fullName as tenantName, u.name as unitName,"
+            + " p.name as propertyName, i.dueDate as dueDate, max(y.paidOn) as paidOn"
+            + " from Invoice i join Payment y on y.invoiceId = i.id and y.status = PaymentStatus.CONFIRMED" + JOINS
+            + VISIBLE + " and i.status = InvoiceStatus.PAID and i.period >= :since and exists (select 1 from Lease x"
+            + " where x.unitId = u.id and x.tenantId = t.id and x.status = LeaseStatus.ACTIVE)"
+            + " group by l.id, t.id, u.id, t.fullName, u.name, p.name, i.id, i.dueDate, i.period"
+            + " order by i.period desc, i.id desc")
+    List<PaidBill> findPaid(LocalDate since, PropertyScope scope);
+
+    interface PaidBill {
+        Long getLeaseId();
+
+        Long getTenantId();
+
+        Long getUnitId();
+
+        String getTenantName();
+
+        String getUnitName();
+
+        String getPropertyName();
+
+        LocalDate getDueDate();
+
+        LocalDate getPaidOn();
+    }
 
     /** Emails only, which have no logged-in user. */
     @Query(FIELDS + JOINS + "i.id = :id and i.companyId = :companyId")

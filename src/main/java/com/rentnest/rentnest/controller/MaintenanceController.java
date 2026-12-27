@@ -2,6 +2,7 @@ package com.rentnest.rentnest.controller;
 
 import com.rentnest.rentnest.dto.common.PageResponse;
 import com.rentnest.rentnest.dto.property.PhotoResponse;
+import com.rentnest.rentnest.dto.repair.RepairAnswerRequest;
 import com.rentnest.rentnest.dto.repair.RepairAssignRequest;
 import com.rentnest.rentnest.dto.repair.RepairFilter;
 import com.rentnest.rentnest.dto.repair.RepairOptionsResponse;
@@ -75,6 +76,12 @@ public class MaintenanceController {
     @PutMapping("/{id}")
     public RepairResponse update(@PathVariable Long id, @Valid @RequestBody RepairUpdateRequest body) {
         return maintenanceService.update(id, body);
+    }
+
+    @PreAuthorize(STAFF_OR_TENANT)
+    @PostMapping("/{id}/answer")
+    public RepairResponse answer(@PathVariable Long id, @Valid @RequestBody RepairAnswerRequest body) {
+        return maintenanceService.answer(id, body);
     }
 
     @PostMapping("/{id}/photos")
