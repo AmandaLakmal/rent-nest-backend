@@ -2,8 +2,13 @@
 # Never write a real password in this example file: Git saves it.
 # Do not use quotes. Write a backslash in a password twice: \\
 
-# The password of the MySQL user "rentnest"
+# MySQL on this computer. The databases are created if they do not exist.
+DB_URL=jdbc:mysql://localhost:3306/rentnest?createDatabaseIfNotExist=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+DB_USERNAME=rentnest
 DB_PASSWORD=
+
+# Only for "mvnw.cmd test". The tests delete everything in this database.
+TEST_DB_URL=jdbc:mysql://localhost:3306/rentnest_test?createDatabaseIfNotExist=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
 
 # Only if port 8080 is in use
 #PORT=8081
