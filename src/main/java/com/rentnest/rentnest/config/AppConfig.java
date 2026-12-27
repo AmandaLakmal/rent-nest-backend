@@ -8,11 +8,13 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 @Configuration
 @EnableAsync
+@EnableScheduling
 @EnableConfigurationProperties(AppProperties.class)
 public class AppConfig {
     public static final ZoneId SRI_LANKA = ZoneId.of("Asia/Colombo");

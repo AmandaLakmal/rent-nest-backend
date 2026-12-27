@@ -27,6 +27,12 @@ public interface UnitRepository extends JpaRepository<Unit, Long> {
         String getCompanyName();
     }
 
+    interface VisibleUnit {
+        Unit getUnit();
+
+        String getPropertyName();
+    }
+
     interface StatusCount {
         Long getPropertyId();
 
@@ -48,6 +54,20 @@ public interface UnitRepository extends JpaRepository<Unit, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from Unit u where u.id = :id and u.companyId = :companyId and u.archived = false")
     Optional<Unit> findForChange(Long id, Long companyId);
+
+    /** Locks the unit even when it is archived, because its old leases still need settling. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from Unit u where u.id = :id and u.companyId = :companyId")
+    Optional<Unit> findLocked(Long id, Long companyId);
+
+    /** Scheduled job only, where no user is logged in. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from Unit u where u.id = (select l.unitId from Lease l where l.id = :leaseId)")
+    Optional<Unit> findLockedByLease(Long leaseId);
+
+    @Query("select u as unit, p.name as propertyName from Unit u join Property p on p.id = u.propertyId"
+            + " where u.archived = false and p.archived = false and " + VISIBLE + " order by p.name, u.name, u.id")
+    List<VisibleUnit> findAllVisible(PropertyScope scope);
 
     @Query("select u.propertyId as propertyId, u.status as status, count(u) as total from Unit u"
             + " where u.companyId = :companyId and u.archived = false and u.propertyId in :propertyIds"

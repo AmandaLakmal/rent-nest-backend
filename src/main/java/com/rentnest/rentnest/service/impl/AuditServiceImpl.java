@@ -3,6 +3,7 @@ package com.rentnest.rentnest.service.impl;
 import com.rentnest.rentnest.dto.audit.AuditLogResponse;
 import com.rentnest.rentnest.dto.common.PageResponse;
 import com.rentnest.rentnest.entity.AuditLog;
+import com.rentnest.rentnest.entity.DepositDeduction;
 import com.rentnest.rentnest.entity.Unit;
 import com.rentnest.rentnest.entity.enums.AuditAction;
 import com.rentnest.rentnest.entity.enums.Role;
@@ -20,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class AuditServiceImpl implements AuditService {
+    private static final int MAX_NAME = 255;
+
     private final AuditLogRepository auditLogRepository;
     private final CurrentUserProvider currentUser;
 
@@ -29,6 +32,18 @@ public class AuditServiceImpl implements AuditService {
         auditLogRepository.save(new AuditLog(unit.getCompanyId(), currentUser.get().id(), unit.getPropertyId(),
                 AuditAction.RENT_CHANGED, "UNIT", unit.getId(), unit.getName() + ", " + propertyName,
                 oldRent.toPlainString(), newRent.toPlainString()));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void deductionChanged(AuditAction action, Unit unit, String propertyName, DepositDeduction deduction) {
+        String name = "%s, %s (%s)".formatted(unit.getName(), propertyName, deduction.getReason());
+        String amount = deduction.getAmount().toPlainString();
+        boolean added = action == AuditAction.DEDUCTION_ADDED;
+        auditLogRepository.save(new AuditLog(unit.getCompanyId(), currentUser.get().id(), unit.getPropertyId(),
+                action, "DEDUCTION", deduction.getId(),
+                name.length() > MAX_NAME ? name.substring(0, MAX_NAME - 1) + "…" : name,
+                added ? null : amount, added ? amount : null));
     }
 
     @Override

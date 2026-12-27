@@ -16,4 +16,7 @@ public interface PropertyRepository extends JpaRepository<Property, Long> {
 
     @Query("select p from Property p where p.id = :id and p.archived = false and " + VISIBLE)
     Optional<Property> findVisible(Long id, PropertyScope scope);
+
+    /** Use only for a record that was already checked. */
+    Optional<Property> findByIdAndCompanyId(Long id, Long companyId);
 }
