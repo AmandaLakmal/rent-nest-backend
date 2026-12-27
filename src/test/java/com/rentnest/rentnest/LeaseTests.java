@@ -354,6 +354,16 @@ class LeaseTests extends ApiTest {
         }
     }
 
+    /** These tests have no PayHere settings. */
+    @Test
+    void onlinePaymentIsOffWithoutPayHereSettings() throws Exception {
+        activeLease(today.withDayOfMonth(1), today.plusYears(1));
+        String path = "/api/invoices/" + jdbc.queryForObject("select id from invoices", Long.class);
+        getAs(tenant, path).andExpect(jsonPath("$.onlinePayment").value(false));
+        postAs(tenant, path + "/payments/online", "{\"amount\":1000}").andExpect(status().isUnprocessableEntity());
+        postAs(null, "/api/public/payments/payhere/notify?order_id=x", null).andExpect(status().isForbidden());
+    }
+
     /** Java 17 cannot close an ExecutorService by itself. */
     private static class Pool implements AutoCloseable {
         final ExecutorService executor = Executors.newFixedThreadPool(3);

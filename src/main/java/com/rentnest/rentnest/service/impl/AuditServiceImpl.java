@@ -4,6 +4,7 @@ import com.rentnest.rentnest.dto.audit.AuditLogResponse;
 import com.rentnest.rentnest.dto.common.PageResponse;
 import com.rentnest.rentnest.entity.AuditLog;
 import com.rentnest.rentnest.entity.DepositDeduction;
+import com.rentnest.rentnest.entity.Payment;
 import com.rentnest.rentnest.entity.Unit;
 import com.rentnest.rentnest.entity.enums.AuditAction;
 import com.rentnest.rentnest.entity.enums.Role;
@@ -42,8 +43,21 @@ public class AuditServiceImpl implements AuditService {
         boolean added = action == AuditAction.DEDUCTION_ADDED;
         auditLogRepository.save(new AuditLog(unit.getCompanyId(), currentUser.get().id(), unit.getPropertyId(),
                 action, "DEDUCTION", deduction.getId(),
-                name.length() > MAX_NAME ? name.substring(0, MAX_NAME - 1) + "…" : name,
-                added ? null : amount, added ? amount : null));
+                shorten(name), added ? null : amount, added ? amount : null));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void paymentReviewed(AuditAction action, Unit unit, String propertyName, String tenantName,
+            Payment payment) {
+        auditLogRepository.save(new AuditLog(unit.getCompanyId(), currentUser.get().id(), unit.getPropertyId(),
+                action, "PAYMENT", payment.getId(),
+                shorten("%s, %s, %s".formatted(tenantName, unit.getName(), propertyName)), null,
+                payment.getAmount().toPlainString()));
+    }
+
+    private static String shorten(String name) {
+        return name.length() > MAX_NAME ? name.substring(0, MAX_NAME - 1) + "…" : name;
     }
 
     @Override

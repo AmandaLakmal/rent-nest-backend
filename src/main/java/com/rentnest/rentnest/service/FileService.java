@@ -18,6 +18,9 @@ public interface FileService {
      */
     <T> T savePhoto(MultipartFile file, Function<Long, T> save);
 
+    /** The same as {@link #savePhoto}, but a bank slip can also be a PDF. */
+    <T> T saveSlip(MultipartFile file, Function<Long, T> save);
+
     /** Runs {@code remove} in a transaction, then deletes the files whose IDs it returns. */
     void deleteFiles(Supplier<List<Long>> remove);
 

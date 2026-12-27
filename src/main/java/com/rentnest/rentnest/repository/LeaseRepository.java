@@ -60,10 +60,16 @@ public interface LeaseRepository extends JpaRepository<Lease, Long> {
     @Query("select l.id from Lease l where l.status = LeaseStatus.ACTIVE and l.endDate < :today order by l.id")
     List<Long> findFinished(LocalDate today);
 
-    /** True when the file is a condition photo or deduction evidence of a lease this user may read. */
+    /** Scheduled job only: it has no logged-in user, so it covers every company. */
+    @Query("select l.id from Lease l where l.status = LeaseStatus.ACTIVE and l.startDate <= :today order by l.id")
+    List<Long> findBillable(LocalDate today);
+
+    /** True when the file is a condition photo, deduction evidence or bank slip of a lease this user may read. */
     @Query("select count(l) > 0" + FROM + READABLE + " and (exists (select 1 from InspectionPhoto h"
             + " join InspectionItem i on i.id = h.itemId join Inspection s on s.id = i.inspectionId"
             + " where s.leaseId = l.id and h.fileId = :fileId)"
-            + " or exists (select 1 from DepositDeduction d where d.leaseId = l.id and d.fileId = :fileId))")
+            + " or exists (select 1 from DepositDeduction d where d.leaseId = l.id and d.fileId = :fileId)"
+            + " or exists (select 1 from Payment y join Invoice i on i.id = y.invoiceId"
+            + " where i.leaseId = l.id and y.slipFileId = :fileId))")
     boolean ownsFile(Long fileId, PropertyScope scope);
 }

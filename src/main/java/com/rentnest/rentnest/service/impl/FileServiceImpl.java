@@ -19,6 +19,8 @@ import com.rentnest.rentnest.security.CurrentUserProvider;
 import com.rentnest.rentnest.security.PropertyScope;
 import com.rentnest.rentnest.service.FileService;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
@@ -36,6 +38,8 @@ public class FileServiceImpl implements FileService {
     private static final int MAX_PHOTOS = 10;
     private static final int MAX_NAME = 200;
     private static final String JPEG = "image/jpeg";
+    private static final String PDF = "application/pdf";
+    private static final byte[] PDF_START = "%PDF-".getBytes(StandardCharsets.US_ASCII);
 
     private final StoredFileRepository fileRepository;
     private final UnitPhotoRepository photoRepository;
@@ -49,13 +53,26 @@ public class FileServiceImpl implements FileService {
 
     @Override
     public <T> T savePhoto(MultipartFile file, Function<Long, T> save) {
+        return store(file, photoCleaner.clean(bytes(file)), JPEG, save);
+    }
+
+    @Override
+    public <T> T saveSlip(MultipartFile file, Function<Long, T> save) {
+        byte[] content = bytes(file);
+        // Checked by content, because a file name proves nothing.
+        if (Arrays.equals(content, 0, Math.min(PDF_START.length, content.length), PDF_START, 0, PDF_START.length)) {
+            return store(file, content, PDF, save);
+        }
+        return store(file, photoCleaner.clean(content), JPEG, save);
+    }
+
+    private <T> T store(MultipartFile file, byte[] content, String type, Function<Long, T> save) {
         CurrentUser user = currentUser.get();
-        byte[] photo = photoCleaner.clean(bytes(file));
-        String key = UUID.randomUUID() + ".jpg";
-        storage.save(key, photo);
+        String key = UUID.randomUUID() + (type.equals(PDF) ? ".pdf" : ".jpg");
+        storage.save(key, content);
         try {
             return transaction.execute(status -> save.apply(fileRepository.save(new StoredFile(user.companyId(),
-                    user.id(), key, name(file), JPEG, photo.length)).getId()));
+                    user.id(), key, name(file), type, content.length)).getId()));
         } catch (RuntimeException e) {
             storage.delete(key);
             throw e;
