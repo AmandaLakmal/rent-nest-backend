@@ -36,6 +36,8 @@ public class Lease extends CompanyEntity {
     private Long renewedFromId;
     /** The first month that is billed. Set when the lease is activated. */
     private LocalDate billingFrom;
+    /** Staff plan to list the unit again when this lease ends. */
+    private boolean relist;
 
     public Lease(Unit unit) {
         super(unit.getCompanyId());

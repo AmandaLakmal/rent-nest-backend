@@ -23,13 +23,8 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -492,18 +487,5 @@ class PaymentTests extends ApiTest {
     private static String md5(String text) throws Exception {
         return HexFormat.of().withUpperCase()
                 .formatHex(MessageDigest.getInstance("MD5").digest(text.getBytes(StandardCharsets.UTF_8)));
-    }
-
-    private static <T> List<T> together(Callable<T> call) throws Exception {
-        ExecutorService executor = Executors.newFixedThreadPool(3);
-        try {
-            List<T> results = new ArrayList<>();
-            for (Future<T> result : executor.invokeAll(List.of(call, call, call))) {
-                results.add(result.get());
-            }
-            return results;
-        } finally {
-            executor.shutdownNow();
-        }
     }
 }

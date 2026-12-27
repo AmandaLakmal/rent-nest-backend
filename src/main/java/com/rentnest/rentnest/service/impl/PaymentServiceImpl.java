@@ -11,8 +11,10 @@ import com.rentnest.rentnest.dto.payment.RejectRequest;
 import com.rentnest.rentnest.dto.payment.SlipRequest;
 import com.rentnest.rentnest.entity.Invoice;
 import com.rentnest.rentnest.entity.Payment;
+import com.rentnest.rentnest.entity.Property;
 import com.rentnest.rentnest.entity.User;
 import com.rentnest.rentnest.entity.enums.AuditAction;
+import com.rentnest.rentnest.entity.enums.NotificationType;
 import com.rentnest.rentnest.entity.enums.PaymentMethod;
 import com.rentnest.rentnest.entity.enums.PaymentStatus;
 import com.rentnest.rentnest.exception.BusinessRuleException;
@@ -22,24 +24,23 @@ import com.rentnest.rentnest.exception.NotFoundException;
 import com.rentnest.rentnest.integration.payhere.PayHereNotice;
 import com.rentnest.rentnest.integration.payhere.PayHereSignature;
 import com.rentnest.rentnest.mapper.PaymentMapper;
-import com.rentnest.rentnest.repository.InvoiceRepository;
 import com.rentnest.rentnest.repository.InvoiceRepository.InvoiceRow;
-import com.rentnest.rentnest.repository.PaymentRepository;
+import com.rentnest.rentnest.repository.InvoiceRepository;
 import com.rentnest.rentnest.repository.PaymentRepository.PaymentRow;
+import com.rentnest.rentnest.repository.PaymentRepository;
 import com.rentnest.rentnest.security.CurrentUser;
 import com.rentnest.rentnest.security.CurrentUserProvider;
 import com.rentnest.rentnest.security.PropertyScope;
 import com.rentnest.rentnest.service.AuditService;
 import com.rentnest.rentnest.service.FileService;
+import com.rentnest.rentnest.service.NotificationService;
 import com.rentnest.rentnest.service.PaymentService;
 import com.rentnest.rentnest.service.impl.InvoiceCalculator.Totals;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
@@ -70,6 +71,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final PaymentMapper paymentMapper;
     private final FileService fileService;
     private final AuditService auditService;
+    private final NotificationService notificationService;
     private final PayHereProperties payHere;
     private final PayHereSignature signature;
     private final AppProperties properties;
@@ -97,7 +99,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     public PaymentDetailResponse sendSlip(Long invoiceId, SlipRequest request) {
-        findOwnInvoice(invoiceId);
+        Property property = findOwnInvoice(invoiceId).getBuilding();
         LocalDate today = LocalDate.now(clock);
         if (request.paidOn().isAfter(today)) {
             throw new InvalidFieldException("paidOn", "This day is in the future. Choose the day you paid");
@@ -107,8 +109,11 @@ public class PaymentServiceImpl implements PaymentService {
         }
         Long id = fileService.saveSlip(request.file(), fileId -> {
             Invoice invoice = lockAndCheckAmount(invoiceId, request.amount());
-            return paymentRepository.save(Payment.slip(invoice, request.amount().setScale(2), request.paidOn(),
-                    fileId)).getId();
+            Payment payment = paymentRepository.save(Payment.slip(invoice, request.amount().setScale(2),
+                    request.paidOn(), fileId));
+            notificationService.tellStaff(property, NotificationType.SLIP_RECEIVED, payment.getId(),
+                    currentUser.get().id());
+            return payment.getId();
         });
         return get(id);
     }
@@ -133,8 +138,7 @@ public class PaymentServiceImpl implements PaymentService {
         fields.put("cancel_url", properties.siteUrl() + "/tenant?payment=cancelled");
         fields.put("notify_url", properties.siteUrl() + "/api/public/payments/payhere/notify");
         fields.put("order_id", orderId);
-        fields.put("items", "Rent for " + DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
-                .format(invoice.getPeriod()));
+        fields.put("items", "Rent for " + Texts.month(invoice.getPeriod()));
         fields.put("currency", CURRENCY);
         fields.put("amount", amount.toPlainString());
         fields.put("first_name", name[0]);
@@ -155,6 +159,7 @@ public class PaymentServiceImpl implements PaymentService {
         payment.confirm(currentUser.get().id(), clock.instant());
         updateInvoice(payment);
         audit(AuditAction.PAYMENT_CONFIRMED, id);
+        tellTenant(payment, NotificationType.PAYMENT_CONFIRMED);
         return get(id);
     }
 
@@ -164,6 +169,7 @@ public class PaymentServiceImpl implements PaymentService {
         Payment payment = findSlipToReview(id);
         payment.reject(currentUser.get().id(), clock.instant(), request.reason().trim());
         audit(AuditAction.PAYMENT_REJECTED, id);
+        tellTenant(payment, NotificationType.PAYMENT_REJECTED);
         return get(id);
     }
 
@@ -190,6 +196,7 @@ public class PaymentServiceImpl implements PaymentService {
                     return;
                 }
                 payment.received(notice.paymentId(), LocalDate.now(clock));
+                tellTenant(payment, NotificationType.PAYMENT_CONFIRMED);
             }
             case CANCELLED, FAILED -> {
                 if (payment.getStatus() != PaymentStatus.PENDING) {
@@ -230,8 +237,7 @@ public class PaymentServiceImpl implements PaymentService {
                     ? "Your slip already covers this bill. Wait until it is checked" : "This bill is already paid");
         }
         if (amount.compareTo(totals.available()) > 0) {
-            throw new InvalidFieldException("amount", "You can pay at most Rs. %,.2f".formatted(totals.available())
-                    .replaceAll("\\.00$", ""));
+            throw new InvalidFieldException("amount", "You can pay at most " + Texts.rupees(totals.available()));
         }
         return invoice;
     }
@@ -246,6 +252,12 @@ public class PaymentServiceImpl implements PaymentService {
             throw new ConflictException("Somebody already checked this slip. Refresh the page to see the result");
         }
         return payment;
+    }
+
+    private void tellTenant(Payment payment, NotificationType type) {
+        Long tenantId = paymentRepository.findStored(payment.getId(), payment.getCompanyId()).orElseThrow().getTenant()
+                .getId();
+        notificationService.tell(payment.getCompanyId(), tenantId, type, payment.getId());
     }
 
     private void updateInvoice(Payment payment) {

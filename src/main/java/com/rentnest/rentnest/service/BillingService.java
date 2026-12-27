@@ -11,6 +11,9 @@ public interface BillingService {
     /** Works out the rent again after the last day of a lease moved. Call it with the unit locked. */
     void adjust(Lease lease, LocalDate lastDay);
 
+    /** Puts waiting utility shares on a bill of the tenant. Call it with the unit locked. */
+    void addShares(Lease lease, LocalDate today);
+
     /** Creates every missing invoice. Running it twice is safe. */
     void createInvoices(LocalDate today);
 

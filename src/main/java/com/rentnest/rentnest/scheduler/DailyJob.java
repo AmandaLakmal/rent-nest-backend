@@ -2,6 +2,7 @@ package com.rentnest.rentnest.scheduler;
 
 import com.rentnest.rentnest.service.BillingService;
 import com.rentnest.rentnest.service.LeaseService;
+import com.rentnest.rentnest.service.NotificationService;
 import java.time.Clock;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ import org.springframework.stereotype.Component;
 public class DailyJob {
     private final BillingService billingService;
     private final LeaseService leaseService;
+    private final NotificationService notificationService;
     private final Clock clock;
 
     @EventListener(ApplicationReadyEvent.class)
@@ -30,6 +32,7 @@ public class DailyJob {
         step("create invoices", () -> billingService.createInvoices(today));
         step("add late fees", () -> billingService.addLateFees(today));
         step("end leases", leaseService::endFinished);
+        step("plan reminders", () -> notificationService.planReminders(today));
     }
 
     private static void step(String name, Runnable work) {

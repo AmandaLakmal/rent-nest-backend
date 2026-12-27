@@ -1,6 +1,7 @@
 package com.rentnest.rentnest.mapper;
 
 import com.rentnest.rentnest.dto.lease.DepositResponse;
+import com.rentnest.rentnest.dto.lease.EndingLeaseResponse;
 import com.rentnest.rentnest.dto.lease.InspectionResponse;
 import com.rentnest.rentnest.dto.lease.LeaseOptionsResponse.UnitOption;
 import com.rentnest.rentnest.dto.lease.LeaseResponse;
@@ -17,6 +18,8 @@ import com.rentnest.rentnest.entity.User;
 import com.rentnest.rentnest.repository.LeaseRepository.LeaseRow;
 import com.rentnest.rentnest.repository.UnitRepository.VisibleUnit;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Component;
@@ -41,7 +44,13 @@ public class LeaseMapper {
                 lease.getStartDate(), lease.getEndDate(), lease.getRent(), lease.getDeposit(), lease.getDueDay(),
                 lease.getLateFee(), lease.getLateGraceDays(), lease.getOccupants(), clauses,
                 lease.getTerminationReason(), lease.getRenewedFromId(), next == null ? null : next.getId(),
-                next == null ? null : next.getStatus());
+                next == null ? null : next.getStatus(), lease.isRelist());
+    }
+
+    public EndingLeaseResponse toEnding(LeaseRow row, LocalDate today) {
+        LocalDate end = row.getLease().getEndDate();
+        return new EndingLeaseResponse(row.getLease().getId(), row.getTenant().getFullName(), row.getUnit().getName(),
+                row.getBuilding().getName(), end, ChronoUnit.DAYS.between(today, end));
     }
 
     public UnitOption toOption(VisibleUnit found) {
