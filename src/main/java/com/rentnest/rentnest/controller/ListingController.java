@@ -2,7 +2,9 @@ package com.rentnest.rentnest.controller;
 
 import com.rentnest.rentnest.dto.common.PageResponse;
 import com.rentnest.rentnest.dto.enquiry.EnquiryRequest;
+import com.rentnest.rentnest.dto.listing.ListingAreaResponse;
 import com.rentnest.rentnest.dto.listing.ListingResponse;
+import com.rentnest.rentnest.entity.enums.District;
 import com.rentnest.rentnest.entity.enums.UnitType;
 import com.rentnest.rentnest.service.EnquiryService;
 import com.rentnest.rentnest.service.FileService;
@@ -36,14 +38,15 @@ public class ListingController {
     private final FileService fileService;
 
     @GetMapping
-    public PageResponse<ListingResponse> search(@RequestParam(required = false) String area,
+    public PageResponse<ListingResponse> search(@RequestParam(required = false) District district,
+            @RequestParam(required = false) String area,
             @RequestParam(required = false) UnitType type, @RequestParam(required = false) BigDecimal maxRent,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "12") int size) {
-        return listingService.search(area, type, maxRent, page, size);
+        return listingService.search(district, area, type, maxRent, page, size);
     }
 
     @GetMapping("/areas")
-    public List<String> areas() {
+    public List<ListingAreaResponse> areas() {
         return listingService.areas();
     }
 
