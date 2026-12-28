@@ -32,6 +32,7 @@ import com.rentnest.rentnest.entity.enums.RepairStatus;
 import com.rentnest.rentnest.entity.enums.RepairUrgency;
 import com.rentnest.rentnest.entity.enums.Role;
 import com.rentnest.rentnest.entity.enums.SplitMethod;
+import com.rentnest.rentnest.entity.enums.UnitFeature;
 import com.rentnest.rentnest.entity.enums.UnitStatus;
 import com.rentnest.rentnest.entity.enums.UnitType;
 import com.rentnest.rentnest.entity.enums.UtilityType;
@@ -50,6 +51,7 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -135,13 +137,14 @@ public class DemoDataServiceImpl implements DemoDataService {
         }
 
         Unit unit(Property property, String name, UnitType type, int bedrooms, int floorArea, String rent,
-                String title, String description) {
+                String title, String description, UnitFeature... features) {
             Unit unit = new Unit(property);
             unit.setName(name);
             unit.setType(type);
             unit.setBedrooms(bedrooms);
             unit.setBathrooms(1);
             unit.setFloorArea(floorArea);
+            unit.setFeatures(Set.of(features));
             unit.setMonthlyRent(money(rent));
             unit.setStatus(UnitStatus.AVAILABLE);
             unit.setListingTitle(title);
@@ -177,11 +180,13 @@ public class DemoDataServiceImpl implements DemoDataService {
             Property property = property(admin, "Hill View", "8 Demo Hill Road, Kandy", "Kandy",
                     District.KANDY);
             unit(property, "Main house", UnitType.HOUSE, 3, 1600, "95000.00", "Family house with a garden",
-                    "A quiet three-bedroom house with a garden and parking for two cars.");
+                    "A quiet three-bedroom house with a garden and parking for two cars.",
+                    UnitFeature.PARKING, UnitFeature.HOT_WATER, UnitFeature.PETS_ALLOWED);
             Property garden = property(admin, "Garden View", "21 Demo Garden Road, Peradeniya", "Peradeniya",
                     District.KANDY);
             unit(garden, "Annexe", UnitType.ANNEXE, 1, 550, "35000.00", "Annexe with a private entrance",
-                    "A one-bedroom annexe with its own entrance and a small garden.");
+                    "A one-bedroom annexe with its own entrance and a small garden.",
+                    UnitFeature.HOT_WATER);
         }
     }
 
@@ -227,14 +232,17 @@ public class DemoDataServiceImpl implements DemoDataService {
                     "Three-bedroom apartment near the beach", "Bright and airy, five minutes' walk from the beach.");
             Unit apartment3 = unit(palm, "Apartment 3", UnitType.APARTMENT, 3, 1150, "85000.00",
                     "Top floor apartment with a sea view",
-                    "Three bedrooms, a balcony with a sea view, and covered parking.");
+                    "Three bedrooms, a balcony with a sea view, and covered parking.", UnitFeature.PARKING,
+                    UnitFeature.AIR_CONDITIONING, UnitFeature.HOT_WATER);
             Unit room1 = unit(station, "Room 1", UnitType.ROOM, 1, 180, "18000.00", null, null);
             Unit room2 = unit(station, "Room 2", UnitType.ROOM, 1, 180, "18000.00", "Room near the railway station",
-                    "A furnished room with its own bathroom, two minutes from the station.");
+                    "A furnished room with its own bathroom, two minutes from the station.",
+                    UnitFeature.FURNISHED);
             Unit shop = unit(station, "Shop", UnitType.SHOP, 0, 400, "60000.00", null, null);
 
             unit(fort, "Whole house", UnitType.HOUSE, 3, 1500, "90000.00", "Three-bedroom house in Unawatuna",
-                    "A bright family house with a veranda, a short walk from the beach.");
+                    "A bright family house with a veranda, a short walk from the beach.",
+                    UnitFeature.FURNISHED, UnitFeature.PARKING, UnitFeature.AIR_CONDITIONING);
 
             LocalDate start = month.minusMonths(MONTHS);
             LocalDate end = start.plusYears(1).minusDays(1);

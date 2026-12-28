@@ -3,16 +3,14 @@ package com.rentnest.rentnest.service.impl;
 import com.rentnest.rentnest.dto.common.PageResponse;
 import com.rentnest.rentnest.dto.listing.ListingAreaResponse;
 import com.rentnest.rentnest.dto.listing.ListingResponse;
+import com.rentnest.rentnest.dto.listing.ListingSearch;
 import com.rentnest.rentnest.entity.UnitPhoto;
-import com.rentnest.rentnest.entity.enums.District;
-import com.rentnest.rentnest.entity.enums.UnitType;
 import com.rentnest.rentnest.exception.NotFoundException;
 import com.rentnest.rentnest.mapper.PropertyMapper;
 import com.rentnest.rentnest.repository.UnitPhotoRepository;
 import com.rentnest.rentnest.repository.UnitRepository;
 import com.rentnest.rentnest.repository.UnitRepository.PublicUnit;
 import com.rentnest.rentnest.service.ListingService;
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -31,16 +29,25 @@ public class ListingServiceImpl implements ListingService {
     private final PropertyMapper propertyMapper;
 
     @Override
-    public PageResponse<ListingResponse> search(District district, String area, UnitType type, BigDecimal maxRent,
-            int page, int size) {
-        String chosenArea = area == null || area.isBlank() ? null : area.trim();
-        Page<PublicUnit> found = unitRepository.findPublic(district, chosenArea, type, maxRent,
-                PageResponse.request(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id")));
+    public PageResponse<ListingResponse> search(ListingSearch search, int page, int size) {
+        Page<PublicUnit> found = unitRepository.findPublic(search,
+                PageResponse.request(page, size, order(search)));
         Map<Long, List<UnitPhoto>> photos = photoRepository.findByUnitIdInOrderBySortOrderAscIdAsc(
                         found.map(f -> f.getUnit().getId()).getContent()).stream()
                 .collect(Collectors.groupingBy(UnitPhoto::getUnitId));
         return PageResponse.of(found,
                 f -> propertyMapper.toListing(f, photos.getOrDefault(f.getUnit().getId(), List.of())));
+    }
+
+    /** Newest first when two homes are equal, so no home is repeated or missed on the next page. */
+    private static Sort order(ListingSearch search) {
+        Sort newest = Sort.by(Sort.Direction.DESC, "createdAt", "id");
+        return switch (search.sort()) {
+            case NEWEST -> newest;
+            case RENT_LOW -> Sort.by("monthlyRent").and(newest);
+            case RENT_HIGH -> Sort.by(Sort.Direction.DESC, "monthlyRent").and(newest);
+            case LARGEST -> Sort.by(Sort.Direction.DESC, "floorArea").and(newest);
+        };
     }
 
     @Override

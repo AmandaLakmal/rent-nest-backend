@@ -129,6 +129,7 @@ class DemoDataTests extends ApiTest {
         getAs(other, "/api/files/" + file).andExpect(status().isNotFound());
         getAs(null, "/api/public/listings").andExpect(jsonPath("$.items", hasSize(5)));
         getAs(null, "/api/public/listings?district=KANDY").andExpect(jsonPath("$.items", hasSize(2)));
+        getAs(null, "/api/public/listings?features=PARKING").andExpect(jsonPath("$.items", hasSize(3)));
     }
 
     /** The months are short, long or just begun, so every date rule is tried. */
