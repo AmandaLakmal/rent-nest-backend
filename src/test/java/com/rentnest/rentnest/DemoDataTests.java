@@ -117,19 +117,20 @@ class DemoDataTests extends ApiTest {
                 .andExpect(jsonPath("$.items", hasSize(2)));
 
         MockHttpSession admin = login("admin@example.com", PASSWORD);
-        getAs(admin, "/api/properties").andExpect(jsonPath("$.items", hasSize(4)));
+        getAs(admin, "/api/properties").andExpect(jsonPath("$.items", hasSize(5)));
         getAs(admin, "/api/enquiries").andExpect(jsonPath("$.items", hasSize(3)));
         getAs(admin, "/api/reports/income").andExpect(jsonPath("$.repairCosts").value(35000.0))
-                .andExpect(jsonPath("$.emptyUnits").value(3));
+                .andExpect(jsonPath("$.emptyUnits").value(5));
         getAs(admin, "/api/audit-logs").andExpect(jsonPath("$.items", hasSize(20)));
 
         MockHttpSession other = login("admin2@example.com", PASSWORD);
-        getAs(other, "/api/properties").andExpect(jsonPath("$.items", hasSize(2)));
+        getAs(other, "/api/properties").andExpect(jsonPath("$.items", hasSize(3)));
         getAs(other, "/api/leases").andExpect(jsonPath("$.items", hasSize(0)));
         getAs(other, "/api/files/" + file).andExpect(status().isNotFound());
-        getAs(null, "/api/public/listings").andExpect(jsonPath("$.items", hasSize(5)));
+        getAs(null, "/api/public/listings").andExpect(jsonPath("$.items", hasSize(8)));
+        getAs(null, "/api/public/listings?type=SHOP").andExpect(jsonPath("$.items", hasSize(3)));
         getAs(null, "/api/public/listings?district=KANDY").andExpect(jsonPath("$.items", hasSize(2)));
-        getAs(null, "/api/public/listings?features=PARKING").andExpect(jsonPath("$.items", hasSize(3)));
+        getAs(null, "/api/public/listings?features=PARKING").andExpect(jsonPath("$.items", hasSize(4)));
     }
 
     /** The months are short, long or just begun, so every date rule is tried. */
