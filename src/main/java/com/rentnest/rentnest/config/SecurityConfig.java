@@ -47,7 +47,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/logout",
                                 "/api/auth/accept-invite", "/api/auth/forgot-password",
                                 "/api/auth/reset-password").permitAll()
-                        .requestMatchers("/api/**").authenticated()
+                        .requestMatchers("/api/auth/**", "/api/me/**").authenticated()
+                        .requestMatchers("/api/owner/**").hasRole("SYSTEM_OWNER")
+                        // Everything else belongs to a company, so the system owner is refused.
+                        .requestMatchers("/api/**").hasAnyRole("COMPANY_ADMIN", "PROPERTY_MANAGER", "LANDLORD",
+                                "TENANT", "WORKER")
                         .anyRequest().permitAll())
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint((request, response, e) ->

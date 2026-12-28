@@ -22,3 +22,7 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/rentnest_test?createDatabaseIfNotExist=t
 
 # Demo companies and logins (optional, at least 8 characters). See the README.
 #DEMO_PASSWORD=
+
+# Your own account as system owner (optional, at least 12 characters). See the README.
+#SYSTEM_OWNER_EMAIL=
+#SYSTEM_OWNER_PASSWORD=

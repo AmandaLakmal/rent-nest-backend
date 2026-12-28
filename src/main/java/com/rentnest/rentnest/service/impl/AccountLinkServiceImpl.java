@@ -55,8 +55,7 @@ public class AccountLinkServiceImpl implements AccountLinkService {
         UserToken found = tokenRepository.findForUse(sha256(token), type)
                 .filter(t -> t.getUsedAt() == null && t.getExpiresAt().isAfter(now))
                 .orElseThrow(AccountLinkServiceImpl::badLink);
-        User user = userRepository.findByIdAndCompanyId(found.getUserId(), found.getCompanyId())
-                .filter(User::isActive)
+        User user = userRepository.findWorking(found.getUserId(), found.getCompanyId())
                 .orElseThrow(AccountLinkServiceImpl::badLink);
         found.setUsedAt(now);
         return user;

@@ -109,7 +109,8 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     /** Scheduled job only: unpaid invoices of every company that are due between these days. */
     @Query("select i.id as id, i.companyId as companyId, l.tenantId as tenantId, i.dueDate as dueDate from Invoice i"
             + " join Lease l on l.id = i.leaseId"
-            + " where i.status <> InvoiceStatus.PAID and i.dueDate between :from and :to order by i.id")
+            + " where i.status <> InvoiceStatus.PAID and i.dueDate between :from and :to" + CompanyRepository.ON
+            + "order by i.id")
     List<DueInvoice> findDue(LocalDate from, LocalDate to);
 
     interface DueInvoice {
@@ -131,7 +132,7 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     /** Scheduled job only: overdue invoices of every company whose lease has a late fee that is not added yet. */
     @Query("select i.id as id, i.companyId as companyId from Invoice i join Lease l on l.id = i.leaseId"
             + " where i.status <> InvoiceStatus.PAID and i.dueDate < :today and l.lateFee > 0 and not exists ("
-            + " select 1 from InvoiceLine n where n.invoiceId = i.id and n.type = InvoiceLineType.LATE_FEE)")
+            + " select 1 from InvoiceLine n where n.invoiceId = i.id and n.type = InvoiceLineType.LATE_FEE)" + CompanyRepository.ON)
     List<OverdueInvoice> findOverdue(LocalDate today);
 
     interface OverdueInvoice {
