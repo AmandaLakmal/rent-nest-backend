@@ -48,7 +48,11 @@ public class AuthServiceImpl implements AuthService {
         User user = found.filter(u -> passwordCorrect && u.isActive()).orElseThrow(LoginFailedException::new);
 
         rateLimiter.reset(attemptsKey);
-        return CurrentUser.of(user, companyOf(user));
+        Company company = companyOf(user);
+        if (!company.isOn()) {
+            throw new LoginFailedException("This company is switched off. Please contact RentNest");
+        }
+        return CurrentUser.of(user, company);
     }
 
     @Override
@@ -71,7 +75,7 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public void forgotPassword(String email) {
         userRepository.findByEmail(normal(email))
-                .filter(user -> user.getStatus() == UserStatus.ACTIVE)
+                .filter(user -> user.getStatus() == UserStatus.ACTIVE && companyOf(user).isOn())
                 .ifPresent(user -> accountLinkService.send(user, TokenType.PASSWORD_RESET));
     }
 

@@ -41,6 +41,17 @@ ANTHROPIC_API_KEY=your key
 
 Never put the key in Git.
 
+## System owner (optional)
+
+The system owner sees every company and can switch one off. Write an email that has no RentNest account yet, and a password of at least 12 characters, in `local.properties`. Then restart the backend:
+
+```properties
+SYSTEM_OWNER_EMAIL=your email
+SYSTEM_OWNER_PASSWORD=your password
+```
+
+Log in on the normal login page. The account is created once. Remove `SYSTEM_OWNER_PASSWORD` after that, because changing it later does nothing. If you forget the password, use "Forgot your password?".
+
 ## Demo data (optional)
 
 Write a password of at least 8 characters in `local.properties`, then restart the backend:

@@ -45,7 +45,8 @@ public interface UnitRepository extends JpaRepository<Unit, Long> {
     }
 
     String PUBLIC = " from Unit u join Property p on p.id = u.propertyId join Company c on c.id = u.companyId"
-            + " where u.status = UnitStatus.AVAILABLE and u.archived = false and p.archived = false ";
+            + " where u.status = UnitStatus.AVAILABLE and u.archived = false and p.archived = false"
+            + " and c.switchedOffAt is null ";
 
     /** JPQL conditions for a parameter called {@code search}. */
     String SEARCH = """
@@ -107,4 +108,7 @@ public interface UnitRepository extends JpaRepository<Unit, Long> {
     @Query("select distinct new com.rentnest.rentnest.dto.listing.ListingAreaResponse(p.district, p.area)" + PUBLIC
             + " order by p.area, p.district")
     List<ListingAreaResponse> findPublicAreas();
+
+    @Query("select count(u)" + PUBLIC)
+    long countPublic();
 }

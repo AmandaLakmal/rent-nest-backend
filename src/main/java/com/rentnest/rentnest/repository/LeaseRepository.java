@@ -62,11 +62,12 @@ public interface LeaseRepository extends JpaRepository<Lease, Long> {
     Optional<Lease> findByCompanyIdAndRenewedFromId(Long companyId, Long leaseId);
 
     /** Scheduled job only: it has no logged-in user, so it covers every company. */
-    @Query("select l.id from Lease l where l.status = LeaseStatus.ACTIVE and l.endDate < :today order by l.id")
+    @Query("select l.id from Lease l where l.status = LeaseStatus.ACTIVE and l.endDate < :today" + CompanyRepository.ON + "order by l.id")
     List<Long> findFinished(LocalDate today);
 
     /** Scheduled job only: it has no logged-in user, so it covers every company. */
-    @Query("select l.id from Lease l where l.status = LeaseStatus.ACTIVE and l.startDate <= :today order by l.id")
+    @Query("select l.id from Lease l where l.status = LeaseStatus.ACTIVE and l.startDate <= :today"
+            + CompanyRepository.ON + "order by l.id")
     List<Long> findBillable(LocalDate today);
 
     /** Leases this tenant is living under today. */
@@ -89,7 +90,8 @@ public interface LeaseRepository extends JpaRepository<Lease, Long> {
 
     /** Scheduled job only: it has no logged-in user, so it covers every company. */
     @Query("select l.id as id, l.companyId as companyId, p.landlordId as landlordId, l.startDate as startDate,"
-            + " l.endDate as endDate" + FROM + "l.endDate between :today and :until and " + UNDECIDED + " order by l.id")
+            + " l.endDate as endDate" + FROM + "l.endDate between :today and :until and " + UNDECIDED
+            + CompanyRepository.ON + "order by l.id")
     List<EndingLease> findEnding(LocalDate today, LocalDate until);
 
     /** Scheduled job only: checked again just before a warning is sent. */

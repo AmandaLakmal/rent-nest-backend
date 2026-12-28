@@ -5,6 +5,7 @@ import com.rentnest.rentnest.dto.user.UserCreateRequest;
 import com.rentnest.rentnest.dto.user.UserResponse;
 import com.rentnest.rentnest.dto.user.UserUpdateRequest;
 import com.rentnest.rentnest.entity.User;
+import com.rentnest.rentnest.entity.enums.Role;
 import com.rentnest.rentnest.entity.enums.TokenType;
 import com.rentnest.rentnest.entity.enums.UserStatus;
 import com.rentnest.rentnest.exception.BusinessRuleException;
@@ -44,6 +45,7 @@ public class UserServiceImpl implements UserService {
         if (userRepository.existsByEmail(email)) {
             throw new InvalidFieldException("email", "This email already has a RentNest account");
         }
+        checkRole(request.role());
         User user = userRepository.save(new User(currentUser.get().companyId(), request.fullName().trim(), email,
                 emptyToNull(request.phone()), request.role()));
         accountLinkService.send(user, TokenType.INVITE);
@@ -59,6 +61,7 @@ public class UserServiceImpl implements UserService {
         if (id.equals(admin.id()) && (!request.active() || request.role() != user.getRole())) {
             throw new BusinessRuleException("You cannot deactivate yourself or change your own role");
         }
+        checkRole(request.role());
         user.setFullName(request.fullName().trim());
         user.setPhone(emptyToNull(request.phone()));
         user.setRole(request.role());
@@ -79,6 +82,13 @@ public class UserServiceImpl implements UserService {
     private User find(Long id, CurrentUser admin) {
         return userRepository.findByIdAndCompanyId(id, admin.companyId())
                 .orElseThrow(() -> new NotFoundException("User not found"));
+    }
+
+    /** Without this, a company admin could take over the whole system. */
+    private static void checkRole(Role role) {
+        if (role == Role.SYSTEM_OWNER) {
+            throw new InvalidFieldException("role", "Choose a role from the list");
+        }
     }
 
     private static String emptyToNull(String value) {

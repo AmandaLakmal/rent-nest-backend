@@ -14,7 +14,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Reads the user on every API request, so deactivation, a new role or a new password works at once. */
+/** Reads the user on every API request, so deactivation, a company switched off, a new role or a new password works at once. */
 @Component
 @RequiredArgsConstructor
 public class ActiveUserFilter extends OncePerRequestFilter {
@@ -33,8 +33,7 @@ public class ActiveUserFilter extends OncePerRequestFilter {
         Optional<CurrentUser> found = currentUser.find();
         if (found.isPresent()) {
             CurrentUser session = found.get();
-            Optional<User> user = userRepository.findByIdAndCompanyId(session.id(), session.companyId())
-                    .filter(User::isActive)
+            Optional<User> user = userRepository.findWorking(session.id(), session.companyId())
                     .filter(u -> u.getSessionVersion() == session.sessionVersion());
             if (user.isEmpty()) {
                 sessionLogin.end(request);

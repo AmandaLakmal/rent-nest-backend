@@ -132,8 +132,7 @@ public class NotificationServiceImpl implements NotificationService {
     private void send(Long id, Instant now) {
         Optional<Email> email = transaction.execute(status -> {
             Notification n = notificationRepository.findById(id).orElseThrow();
-            Optional<Email> written = userRepository.findByIdAndCompanyId(n.getUserId(), n.getCompanyId())
-                    .filter(User::isActive)
+            Optional<Email> written = userRepository.findWorking(n.getUserId(), n.getCompanyId())
                     .flatMap(user -> writer.write(n, user, LocalDate.ofInstant(now, clock.getZone())));
             if (written.isEmpty()) {
                 n.skip();
