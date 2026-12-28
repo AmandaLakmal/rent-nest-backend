@@ -3,13 +3,12 @@ package com.rentnest.rentnest.repository;
 import static com.rentnest.rentnest.security.PropertyScope.VISIBLE;
 
 import com.rentnest.rentnest.dto.listing.ListingAreaResponse;
+import com.rentnest.rentnest.dto.listing.ListingSearch;
 import com.rentnest.rentnest.entity.Unit;
 import com.rentnest.rentnest.entity.enums.District;
 import com.rentnest.rentnest.entity.enums.UnitStatus;
-import com.rentnest.rentnest.entity.enums.UnitType;
 import com.rentnest.rentnest.security.PropertyScope;
 import jakarta.persistence.LockModeType;
-import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -48,6 +47,25 @@ public interface UnitRepository extends JpaRepository<Unit, Long> {
     String PUBLIC = " from Unit u join Property p on p.id = u.propertyId join Company c on c.id = u.companyId"
             + " where u.status = UnitStatus.AVAILABLE and u.archived = false and p.archived = false ";
 
+    /** JPQL conditions for a parameter called {@code search}. */
+    String SEARCH = """
+             and (:#{#search.district} is null or p.district = :#{#search.district})
+             and (:#{#search.area} is null or p.area = :#{#search.area})
+             and (:#{#search.type} is null or u.type = :#{#search.type})
+             and (:#{#search.minRent} is null or u.monthlyRent >= :#{#search.minRent})
+             and (:#{#search.maxRent} is null or u.monthlyRent <= :#{#search.maxRent})
+             and (:#{#search.minBedrooms} is null or u.bedrooms >= :#{#search.minBedrooms})
+             and (:#{#search.minBathrooms} is null or u.bathrooms >= :#{#search.minBathrooms})
+             and (:#{#search.minSize} is null or u.floorArea >= :#{#search.minSize})
+             and (:#{#search.maxSize} is null or u.floorArea <= :#{#search.maxSize})
+             and (:#{#search.furnished()} = false or u.furnished = true)
+             and (:#{#search.parking()} = false or u.parking = true)
+             and (:#{#search.airConditioning()} = false or u.airConditioning = true)
+             and (:#{#search.hotWater()} = false or u.hotWater = true)
+             and (:#{#search.petsAllowed()} = false or u.petsAllowed = true)
+             and (:#{#search.photos} = false or exists (select 1 from UnitPhoto f where f.unitId = u.id))
+            """;
+
     List<Unit> findByCompanyIdAndPropertyIdAndArchivedFalseOrderByNameAscIdAsc(Long companyId, Long propertyId);
 
     @Query("select u from Unit u join Property p on p.id = u.propertyId"
@@ -79,9 +97,8 @@ public interface UnitRepository extends JpaRepository<Unit, Long> {
     List<StatusCount> countByStatus(Long companyId, Collection<Long> propertyIds);
 
     @Query("select u as unit, p.area as area, p.district as district, c.name as companyName" + PUBLIC
-            + " and (:district is null or p.district = :district) and (:area is null or p.area = :area)"
-            + " and (:type is null or u.type = :type) and (:maxRent is null or u.monthlyRent <= :maxRent)")
-    Page<PublicUnit> findPublic(District district, String area, UnitType type, BigDecimal maxRent, Pageable pageable);
+            + SEARCH)
+    Page<PublicUnit> findPublic(ListingSearch search, Pageable pageable);
 
     @Query("select u as unit, p.area as area, p.district as district, c.name as companyName" + PUBLIC
             + " and u.id = :id")

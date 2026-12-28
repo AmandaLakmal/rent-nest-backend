@@ -18,6 +18,7 @@ import com.rentnest.rentnest.service.AuditService;
 import com.rentnest.rentnest.service.UnitService;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -101,6 +102,7 @@ public class UnitServiceImpl implements UnitService {
         unit.setBedrooms(request.bedrooms());
         unit.setBathrooms(request.bathrooms());
         unit.setFloorArea(request.floorArea());
+        unit.setFeatures(request.features() == null ? Set.of() : request.features());
         unit.setMonthlyRent(request.monthlyRent().setScale(2));
         unit.setStatus(request.status());
         unit.setListingTitle(emptyToNull(request.listingTitle()));

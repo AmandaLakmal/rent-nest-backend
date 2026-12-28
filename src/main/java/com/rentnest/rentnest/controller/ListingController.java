@@ -4,14 +4,12 @@ import com.rentnest.rentnest.dto.common.PageResponse;
 import com.rentnest.rentnest.dto.enquiry.EnquiryRequest;
 import com.rentnest.rentnest.dto.listing.ListingAreaResponse;
 import com.rentnest.rentnest.dto.listing.ListingResponse;
-import com.rentnest.rentnest.entity.enums.District;
-import com.rentnest.rentnest.entity.enums.UnitType;
+import com.rentnest.rentnest.dto.listing.ListingSearch;
 import com.rentnest.rentnest.service.EnquiryService;
 import com.rentnest.rentnest.service.FileService;
 import com.rentnest.rentnest.service.FileService.FileContent;
 import com.rentnest.rentnest.service.ListingService;
 import jakarta.validation.Valid;
-import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -38,11 +36,9 @@ public class ListingController {
     private final FileService fileService;
 
     @GetMapping
-    public PageResponse<ListingResponse> search(@RequestParam(required = false) District district,
-            @RequestParam(required = false) String area,
-            @RequestParam(required = false) UnitType type, @RequestParam(required = false) BigDecimal maxRent,
-            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "12") int size) {
-        return listingService.search(district, area, type, maxRent, page, size);
+    public PageResponse<ListingResponse> search(ListingSearch search, @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size) {
+        return listingService.search(search, page, size);
     }
 
     @GetMapping("/areas")

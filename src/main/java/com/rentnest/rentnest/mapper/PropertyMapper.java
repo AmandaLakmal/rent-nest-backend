@@ -19,8 +19,8 @@ public class PropertyMapper {
 
     public UnitResponse toUnit(Unit unit, List<UnitPhoto> photos) {
         return new UnitResponse(unit.getId(), unit.getPropertyId(), unit.getName(), unit.getType(),
-                unit.getBedrooms(), unit.getBathrooms(), unit.getFloorArea(), unit.getMonthlyRent(), unit.getStatus(),
-                unit.getListingTitle(), unit.getDescription(), photos.stream().map(this::toPhoto).toList());
+                unit.getBedrooms(), unit.getBathrooms(), unit.getFloorArea(), unit.getFeatures(), unit.getMonthlyRent(),
+                unit.getStatus(), unit.getListingTitle(), unit.getDescription(), photos.stream().map(this::toPhoto).toList());
     }
 
     public PhotoResponse toPhoto(UnitPhoto photo) {
@@ -32,7 +32,8 @@ public class PropertyMapper {
         String title = unit.getListingTitle() != null ? unit.getListingTitle()
                 : typeName(unit) + " in " + found.getArea();
         return new ListingResponse(unit.getId(), title, unit.getType(), found.getArea(),
-                found.getDistrict(), unit.getBedrooms(), unit.getBathrooms(), unit.getFloorArea(), unit.getMonthlyRent(), unit.getDescription(),
+                found.getDistrict(), unit.getBedrooms(), unit.getBathrooms(), unit.getFloorArea(),
+                unit.getFeatures(), unit.getMonthlyRent(), unit.getDescription(),
                 found.getCompanyName(), photos.stream()
                         .map(p -> "/api/public/listings/" + unit.getId() + "/photos/" + p.getId()).toList());
     }

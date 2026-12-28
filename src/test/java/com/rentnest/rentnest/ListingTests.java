@@ -1,18 +1,21 @@
 package com.rentnest.rentnest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.rentnest.rentnest.entity.enums.UnitFeature;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,6 +77,77 @@ class ListingTests extends ApiTest {
         getAs(null, LISTINGS + "?type=SHOP").andExpect(jsonPath("$.totalItems").value(0));
         getAs(null, LISTINGS + "?area=Kotte").andExpect(jsonPath("$.totalItems").value(0));
         getAs(null, LISTINGS + "?type=CASTLE").andExpect(status().isBadRequest());
+    }
+
+    private long home(String rent, int bedrooms, int bathrooms, String size, String features) throws Exception {
+        return idOf(postAs(admin, "/api/properties/" + property + "/units", """
+                {"name":"Home","type":"HOUSE","bedrooms":%d,"bathrooms":%d,"floorArea":%s,"features":[%s],
+                 "monthlyRent":%s,"status":"AVAILABLE"}""".formatted(bedrooms, bathrooms, size, features, rent)));
+    }
+
+    /** The ids that a search finds, in order. */
+    private List<Long> find(String search) throws Exception {
+        List<Number> ids = JsonPath.read(getAs(null, LISTINGS + "?" + search).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString(), "$.items[*].id");
+        return ids.stream().map(Number::longValue).toList();
+    }
+
+    @Test
+    void homesAreFoundByRentRoomsAndSize() throws Exception {
+        // The first unit has 1 bedroom, 1 bathroom, a rent of 45,000 and no size.
+        long small = home("60000", 2, 1, "800", "");
+        long large = home("120000", 4, 3, "2000", "");
+
+        assertThat(find("minRent=45000&maxRent=60000")).containsExactly(small, unit);
+        assertThat(find("minRent=45000.01")).containsExactly(large, small);
+        assertThat(find("minRent=70000&maxRent=50000")).isEmpty();
+        assertThat(find("minBedrooms=2")).containsExactly(large, small);
+        assertThat(find("minBathrooms=2")).containsExactly(large);
+        assertThat(find("minSize=800")).containsExactly(large, small);
+        assertThat(find("maxSize=800")).containsExactly(small);
+        assertThat(find("minBedrooms=2&maxRent=100000&minSize=500&type=HOUSE&district=COLOMBO")).containsExactly(small);
+    }
+
+    @Test
+    void homesNeedEveryChosenFeature() throws Exception {
+        long all = home("60000", 2, 1, "800",
+                "\"FURNISHED\",\"PARKING\",\"AIR_CONDITIONING\",\"HOT_WATER\",\"PETS_ALLOWED\"");
+        for (UnitFeature feature : UnitFeature.values()) {
+            long only = home("50000", 1, 1, "500", "\"" + feature + "\"");
+            assertThat(find("features=" + feature)).as(feature.name()).containsExactly(only, all);
+            getAs(null, LISTINGS + "/" + only).andExpect(jsonPath("$.features", contains(feature.name())));
+        }
+        assertThat(find("features=PARKING,FURNISHED")).containsExactly(all);
+        getAs(admin, "/api/units/" + all).andExpect(jsonPath("$.features", hasSize(5)));
+
+        // A feature that is no longer ticked is removed.
+        putAs(admin, "/api/units/" + all, unitJson("60000", "AVAILABLE")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.features", hasSize(0)));
+        assertThat(find("features=PARKING,FURNISHED")).isEmpty();
+    }
+
+    @Test
+    void homesCanBeSortedAndLimitedToPhotos() throws Exception {
+        long cheap = home("30000", 1, 1, "900", "");
+        long costly = home("90000", 1, 1, "400", "");
+        assertThat(find("")).containsExactly(costly, cheap, unit);
+        assertThat(find("sort=RENT_LOW")).containsExactly(cheap, unit, costly);
+        assertThat(find("sort=RENT_HIGH")).containsExactly(costly, unit, cheap);
+        // A home without a size comes last.
+        assertThat(find("sort=LARGEST")).containsExactly(cheap, costly, unit);
+        assertThat(find("sort=RENT_LOW&size=1&page=1")).containsExactly(unit);
+
+        assertThat(find("photos=true")).isEmpty();
+        upload(admin, cheap, jpeg(200, 100)).andExpect(status().isCreated());
+        assertThat(find("photos=true")).containsExactly(cheap);
+        assertThat(find("photos=false")).hasSize(3);
+    }
+
+    @Test
+    void aSearchThatMakesNoSenseIsRefused() throws Exception {
+        for (String search : new String[] {"minRent=cheap", "minBedrooms=x", "features=POOL", "sort=RANDOM"}) {
+            getAs(null, LISTINGS + "?" + search).andExpect(status().isBadRequest());
+        }
     }
 
     @Test
