@@ -2,16 +2,26 @@ package com.rentnest.rentnest.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/** @param apiKey empty until the owner has an Anthropic account. The AI features stay hidden until then */
+/**
+ * The AI features stay hidden until there is a key.
+ *
+ * @param apiKey key for Claude
+ * @param geminiApiKey key for the free Gemini API. It is never used in production
+ */
 @ConfigurationProperties("ai")
-public record AiProperties(String apiKey, String model) {
+public record AiProperties(String apiKey, String model, String geminiApiKey, String geminiModel) {
     public boolean isReady() {
         return apiKey != null && !apiKey.isBlank();
     }
 
-    /** Keeps the key out of logs. */
+    public boolean hasGemini() {
+        return geminiApiKey != null && !geminiApiKey.isBlank();
+    }
+
+    /** Keeps the keys out of logs. */
     @Override
     public String toString() {
-        return "AiProperties[ready=" + isReady() + ", model=" + model + "]";
+        return "AiProperties[ready=" + isReady() + ", model=" + model
+                + ", gemini=" + hasGemini() + ", geminiModel=" + geminiModel + "]";
     }
 }

@@ -49,7 +49,7 @@ class ClaudeAiClientTests {
             exchange.close();
         });
         server.start();
-        client = new ClaudeAiClient(new AiProperties("test-key", "test-model"), json,
+        client = new ClaudeAiClient(new AiProperties("test-key", "test-model", "", ""), json,
                 "http://localhost:" + server.getAddress().getPort());
     }
 

@@ -17,8 +17,10 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/rentnest_test?createDatabaseIfNotExist=t
 #PAYHERE_MERCHANT_ID=
 #PAYHERE_MERCHANT_SECRET=
 
-# AI help (optional)
+# AI help (optional). Claude costs a little money and is used first.
+# Gemini is free, for dummy data only. Never use it with real customers.
 #ANTHROPIC_API_KEY=
+#GEMINI_API_KEY=
 
 # Demo companies and logins (optional, at least 8 characters). See the README.
 #DEMO_PASSWORD=
