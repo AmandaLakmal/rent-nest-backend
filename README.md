@@ -39,7 +39,15 @@ Write it in `local.properties`:
 ANTHROPIC_API_KEY=your key
 ```
 
-Never put the key in Git.
+To try it for free on your own computer, get a Gemini key at aistudio.google.com/apikey and write this instead:
+
+```properties
+GEMINI_API_KEY=your key
+```
+
+Use free Gemini with dummy data only, because Google may keep and read free requests. The live server ignores this key. When both keys are set, Claude is used.
+
+Never put a key in Git.
 
 ## System owner (optional)
 

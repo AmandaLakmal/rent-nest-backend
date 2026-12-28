@@ -13,12 +13,9 @@ import com.rentnest.rentnest.exception.AiUnavailableException;
 import java.time.Duration;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 @Slf4j
-@Component
 public class ClaudeAiClient implements AiClient {
     private static final Duration TIMEOUT = Duration.ofSeconds(25);
     private static final long MAX_TOKENS = 8000;
@@ -28,7 +25,6 @@ public class ClaudeAiClient implements AiClient {
     /** Empty when there is no key. */
     private final AnthropicClient client;
 
-    @Autowired
     public ClaudeAiClient(AiProperties properties, JsonMapper json) {
         this(properties, json, null);
     }
