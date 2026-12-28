@@ -31,8 +31,8 @@ public class PropertyMapper {
         Unit unit = found.getUnit();
         String title = unit.getListingTitle() != null ? unit.getListingTitle()
                 : typeName(unit) + " in " + found.getArea();
-        return new ListingResponse(unit.getId(), title, unit.getType(), found.getArea(), unit.getBedrooms(),
-                unit.getBathrooms(), unit.getFloorArea(), unit.getMonthlyRent(), unit.getDescription(),
+        return new ListingResponse(unit.getId(), title, unit.getType(), found.getArea(),
+                found.getDistrict(), unit.getBedrooms(), unit.getBathrooms(), unit.getFloorArea(), unit.getMonthlyRent(), unit.getDescription(),
                 found.getCompanyName(), photos.stream()
                         .map(p -> "/api/public/listings/" + unit.getId() + "/photos/" + p.getId()).toList());
     }

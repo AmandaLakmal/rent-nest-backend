@@ -2,7 +2,9 @@ package com.rentnest.rentnest.repository;
 
 import static com.rentnest.rentnest.security.PropertyScope.VISIBLE;
 
+import com.rentnest.rentnest.dto.listing.ListingAreaResponse;
 import com.rentnest.rentnest.entity.Unit;
+import com.rentnest.rentnest.entity.enums.District;
 import com.rentnest.rentnest.entity.enums.UnitStatus;
 import com.rentnest.rentnest.entity.enums.UnitType;
 import com.rentnest.rentnest.security.PropertyScope;
@@ -23,6 +25,8 @@ public interface UnitRepository extends JpaRepository<Unit, Long> {
         Unit getUnit();
 
         String getArea();
+
+        District getDistrict();
 
         String getCompanyName();
     }
@@ -74,14 +78,16 @@ public interface UnitRepository extends JpaRepository<Unit, Long> {
             + " group by u.propertyId, u.status")
     List<StatusCount> countByStatus(Long companyId, Collection<Long> propertyIds);
 
-    @Query("select u as unit, p.area as area, c.name as companyName" + PUBLIC
-            + " and (:area is null or p.area = :area) and (:type is null or u.type = :type)"
-            + " and (:maxRent is null or u.monthlyRent <= :maxRent)")
-    Page<PublicUnit> findPublic(String area, UnitType type, BigDecimal maxRent, Pageable pageable);
+    @Query("select u as unit, p.area as area, p.district as district, c.name as companyName" + PUBLIC
+            + " and (:district is null or p.district = :district) and (:area is null or p.area = :area)"
+            + " and (:type is null or u.type = :type) and (:maxRent is null or u.monthlyRent <= :maxRent)")
+    Page<PublicUnit> findPublic(District district, String area, UnitType type, BigDecimal maxRent, Pageable pageable);
 
-    @Query("select u as unit, p.area as area, c.name as companyName" + PUBLIC + " and u.id = :id")
+    @Query("select u as unit, p.area as area, p.district as district, c.name as companyName" + PUBLIC
+            + " and u.id = :id")
     Optional<PublicUnit> findPublic(Long id);
 
-    @Query("select distinct p.area" + PUBLIC + " order by p.area")
-    List<String> findPublicAreas();
+    @Query("select distinct new com.rentnest.rentnest.dto.listing.ListingAreaResponse(p.district, p.area)" + PUBLIC
+            + " order by p.area, p.district")
+    List<ListingAreaResponse> findPublicAreas();
 }

@@ -1,8 +1,10 @@
 package com.rentnest.rentnest.service.impl;
 
 import com.rentnest.rentnest.dto.common.PageResponse;
+import com.rentnest.rentnest.dto.listing.ListingAreaResponse;
 import com.rentnest.rentnest.dto.listing.ListingResponse;
 import com.rentnest.rentnest.entity.UnitPhoto;
+import com.rentnest.rentnest.entity.enums.District;
 import com.rentnest.rentnest.entity.enums.UnitType;
 import com.rentnest.rentnest.exception.NotFoundException;
 import com.rentnest.rentnest.mapper.PropertyMapper;
@@ -29,9 +31,10 @@ public class ListingServiceImpl implements ListingService {
     private final PropertyMapper propertyMapper;
 
     @Override
-    public PageResponse<ListingResponse> search(String area, UnitType type, BigDecimal maxRent, int page, int size) {
+    public PageResponse<ListingResponse> search(District district, String area, UnitType type, BigDecimal maxRent,
+            int page, int size) {
         String chosenArea = area == null || area.isBlank() ? null : area.trim();
-        Page<PublicUnit> found = unitRepository.findPublic(chosenArea, type, maxRent,
+        Page<PublicUnit> found = unitRepository.findPublic(district, chosenArea, type, maxRent,
                 PageResponse.request(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id")));
         Map<Long, List<UnitPhoto>> photos = photoRepository.findByUnitIdInOrderBySortOrderAscIdAsc(
                         found.map(f -> f.getUnit().getId()).getContent()).stream()
@@ -49,7 +52,7 @@ public class ListingServiceImpl implements ListingService {
     }
 
     @Override
-    public List<String> areas() {
+    public List<ListingAreaResponse> areas() {
         return unitRepository.findPublicAreas();
     }
 }

@@ -66,7 +66,7 @@ public class PropertyServiceImpl implements PropertyService {
         return PageResponse.of(found, p -> {
             Map<UnitStatus, Long> units = counts.getOrDefault(p.getId(), Map.of());
             return new PropertySummaryResponse(p.getId(), p.getName(), p.getAddress(), p.getArea(),
-                    units.values().stream().mapToLong(Long::longValue).sum(),
+                    p.getDistrict(), units.values().stream().mapToLong(Long::longValue).sum(),
                     units.getOrDefault(UnitStatus.AVAILABLE, 0L), units.getOrDefault(UnitStatus.OCCUPIED, 0L));
         });
     }
@@ -166,6 +166,7 @@ public class PropertyServiceImpl implements PropertyService {
         property.setName(request.name().trim());
         property.setAddress(request.address().trim());
         property.setArea(request.area().trim());
+        property.setDistrict(request.district());
         property.setLandlordId(request.landlordId());
     }
 
@@ -185,7 +186,7 @@ public class PropertyServiceImpl implements PropertyService {
         PersonResponse landlord = userRepository.findByIdAndCompanyId(property.getLandlordId(), companyId)
                 .map(propertyMapper::toPerson).orElseThrow();
         return new PropertyResponse(property.getId(), property.getName(), property.getAddress(), property.getArea(),
-                landlord,
+                property.getDistrict(), landlord,
                 userRepository.findByCompanyIdAndIdIn(companyId, managerIds).stream().map(propertyMapper::toPerson)
                         .toList(),
                 units.stream().map(u -> propertyMapper.toUnit(u, photos.getOrDefault(u.getId(), List.of())))

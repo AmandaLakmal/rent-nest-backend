@@ -22,6 +22,7 @@ import com.rentnest.rentnest.entity.User;
 import com.rentnest.rentnest.entity.UtilityBill;
 import com.rentnest.rentnest.entity.UtilityShare;
 import com.rentnest.rentnest.entity.enums.AuditAction;
+import com.rentnest.rentnest.entity.enums.District;
 import com.rentnest.rentnest.entity.enums.EnquiryStatus;
 import com.rentnest.rentnest.entity.enums.InspectionType;
 import com.rentnest.rentnest.entity.enums.InvoiceLineType;
@@ -122,12 +123,14 @@ public class DemoDataServiceImpl implements DemoDataService {
             return repository.save(user);
         }
 
-        Property property(User landlord, String name, String address, String area) {
+        Property property(User landlord, String name, String address, String area,
+                District district) {
             Property property = new Property(landlord.getCompanyId());
             property.setLandlordId(landlord.getId());
             property.setName(name);
             property.setAddress(address);
             property.setArea(area);
+            property.setDistrict(district);
             return repository.save(property);
         }
 
@@ -171,9 +174,14 @@ public class DemoDataServiceImpl implements DemoDataService {
         void add() {
             Company company = company("Hill View Rentals (Demo)", "demo2");
             User admin = user(company, "Malini Jayasuriya", "admin2@example.com", "077 000 0020", Role.COMPANY_ADMIN);
-            Property property = property(admin, "Hill View", "8 Demo Hill Road, Kandy", "Kandy");
+            Property property = property(admin, "Hill View", "8 Demo Hill Road, Kandy", "Kandy",
+                    District.KANDY);
             unit(property, "Main house", UnitType.HOUSE, 3, 1600, "95000.00", "Family house with a garden",
                     "A quiet three-bedroom house with a garden and parking for two cars.");
+            Property garden = property(admin, "Garden View", "21 Demo Garden Road, Peradeniya", "Peradeniya",
+                    District.KANDY);
+            unit(garden, "Annexe", UnitType.ANNEXE, 1, 550, "35000.00", "Annexe with a private entrance",
+                    "A one-bedroom annexe with its own entrance and a small garden.");
         }
     }
 
@@ -201,9 +209,14 @@ public class DemoDataServiceImpl implements DemoDataService {
             User ayesha = tenant(company, "Ayesha Hameed", "tenant6@example.com", 10);
             User priya = tenant(company, "Priya Nadarajah", "tenant7@example.com", 11);
 
-            Property lake = property(nimal, "Lake House", "12 Demo Lake Road, Nugegoda", "Nugegoda");
-            Property palm = property(nimal, "Palm Court", "45 Demo Beach Road, Dehiwala", "Dehiwala");
-            Property station = property(admin, "Station Road", "3 Demo Station Road, Maharagama", "Maharagama");
+            Property lake = property(nimal, "Lake House", "12 Demo Lake Road, Nugegoda", "Nugegoda",
+                    District.COLOMBO);
+            Property palm = property(nimal, "Palm Court", "45 Demo Beach Road, Dehiwala", "Dehiwala",
+                    District.COLOMBO);
+            Property station = property(admin, "Station Road", "3 Demo Station Road, Maharagama", "Maharagama",
+                    District.COLOMBO);
+            Property fort = property(admin, "Fort House", "7 Demo Lighthouse Road, Unawatuna", "Unawatuna",
+                    District.GALLE);
             repository.save(new PropertyManager(lake, ruwan.getId()));
             repository.save(new PropertyManager(palm, ruwan.getId()));
 
@@ -219,6 +232,9 @@ public class DemoDataServiceImpl implements DemoDataService {
             Unit room2 = unit(station, "Room 2", UnitType.ROOM, 1, 180, "18000.00", "Room near the railway station",
                     "A furnished room with its own bathroom, two minutes from the station.");
             Unit shop = unit(station, "Shop", UnitType.SHOP, 0, 400, "60000.00", null, null);
+
+            unit(fort, "Whole house", UnitType.HOUSE, 3, 1500, "90000.00", "Three-bedroom house in Unawatuna",
+                    "A bright family house with a veranda, a short walk from the beach.");
 
             LocalDate start = month.minusMonths(MONTHS);
             LocalDate end = start.plusYears(1).minusDays(1);

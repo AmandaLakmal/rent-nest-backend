@@ -148,9 +148,13 @@ abstract class ApiTest {
     }
 
     static String propertyJson(long landlordId) {
+        return propertyJson(landlordId, "Nugegoda", "COLOMBO");
+    }
+
+    static String propertyJson(long landlordId, String area, String district) {
         return """
-                {"name":"Lake House","address":"12 Secret Lane, Nugegoda","area":"Nugegoda","landlordId":%d}"""
-                .formatted(landlordId);
+                {"name":"Lake House","address":"12 Secret Lane, %s","area":"%s","district":"%s","landlordId":%d}"""
+                .formatted(area, area, district, landlordId);
     }
 
     long createProperty(MockHttpSession session, long landlordId) throws Exception {

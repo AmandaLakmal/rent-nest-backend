@@ -18,6 +18,7 @@ import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -73,6 +74,53 @@ class ListingTests extends ApiTest {
         getAs(null, LISTINGS + "?type=SHOP").andExpect(jsonPath("$.totalItems").value(0));
         getAs(null, LISTINGS + "?area=Kotte").andExpect(jsonPath("$.totalItems").value(0));
         getAs(null, LISTINGS + "?type=CASTLE").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void theDistrictSeparatesTownsWithTheSameName() throws Exception {
+        long owner = userId("admin@alpha.lk");
+        for (String district : new String[] {"GALLE", "KANDY"}) {
+            createUnit(admin, idOf(postAs(admin, "/api/properties", propertyJson(owner, "Same Town", district))),
+                    "30000", "AVAILABLE");
+        }
+        getAs(null, LISTINGS + "?area=Same Town").andExpect(jsonPath("$.totalItems").value(2));
+        getAs(null, LISTINGS + "?area=Same Town&district=GALLE").andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].district").value("GALLE"));
+        getAs(null, LISTINGS + "?district=COLOMBO").andExpect(jsonPath("$.totalItems").value(1));
+        getAs(null, LISTINGS + "?district=JAFFNA").andExpect(jsonPath("$.totalItems").value(0));
+        getAs(null, LISTINGS + "?district=ATLANTIS").andExpect(status().isBadRequest());
+        getAs(null, LISTINGS + "/" + unit).andExpect(jsonPath("$.district").value("COLOMBO"));
+        getAs(null, LISTINGS + "/areas").andExpect(jsonPath("$", hasSize(3)))
+                .andExpect(jsonPath("$[0].area").value("Nugegoda"))
+                .andExpect(jsonPath("$[0].district").value("COLOMBO"));
+    }
+
+    @Test
+    void anOlderPropertyWithoutADistrictStillWorks() throws Exception {
+        jdbc.update("update properties set district = null");
+        getAs(null, LISTINGS).andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].district").isEmpty());
+        getAs(null, LISTINGS + "/areas").andExpect(jsonPath("$[0].area").value("Nugegoda"));
+        getAs(admin, "/api/properties/" + property).andExpect(status().isOk())
+                .andExpect(jsonPath("$.district").isEmpty());
+
+        String body = propertyJson(userId("admin@alpha.lk"));
+        putAs(admin, "/api/properties/" + property, body.replace("\"district\":\"COLOMBO\",", ""))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.district").exists());
+        putAs(admin, "/api/properties/" + property, body).andExpect(status().isOk())
+                .andExpect(jsonPath("$.district").value("COLOMBO"));
+    }
+
+    @Test
+    void theMigrationFillsOnlyTheOldSuggestedAreas() throws Exception {
+        long other = idOf(postAs(admin, "/api/properties", propertyJson(userId("admin@alpha.lk"), "Ella", "BADULLA")));
+        jdbc.update("update properties set district = null");
+        String sql = new ClassPathResource("db/migration/V7__add_district_to_properties.sql")
+                .getContentAsString(StandardCharsets.UTF_8);
+        jdbc.update(sql.substring(sql.indexOf("UPDATE properties"), sql.lastIndexOf(';')));
+        String find = "select district from properties where id = ?";
+        assertThat(jdbc.queryForObject(find, String.class, property)).isEqualTo("COLOMBO");
+        assertThat(jdbc.queryForObject(find, String.class, other)).isNull();
     }
 
     @Test
