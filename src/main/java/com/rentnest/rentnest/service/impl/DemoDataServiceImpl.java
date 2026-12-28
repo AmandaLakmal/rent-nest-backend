@@ -187,6 +187,10 @@ public class DemoDataServiceImpl implements DemoDataService {
             unit(garden, "Annexe", UnitType.ANNEXE, 1, 550, "35000.00", "Annexe with a private entrance",
                     "A one-bedroom annexe with its own entrance and a small garden.",
                     UnitFeature.HOT_WATER);
+            Property corner = property(admin, "Town Corner", "5 Demo Station Road, Kurunegala", "Kurunegala",
+                    District.KURUNEGALA);
+            unit(corner, "Corner shop", UnitType.SHOP, 0, 300, "30000.00", "Corner shop near the bus stand",
+                    "A small corner shop, good for groceries or a tea shop.");
         }
     }
 
@@ -243,6 +247,14 @@ public class DemoDataServiceImpl implements DemoDataService {
             unit(fort, "Whole house", UnitType.HOUSE, 3, 1500, "90000.00", "Three-bedroom house in Unawatuna",
                     "A bright family house with a veranda, a short walk from the beach.",
                     UnitFeature.FURNISHED, UnitFeature.PARKING, UnitFeature.AIR_CONDITIONING);
+
+            Property market = property(admin, "Market Square", "30 Demo Market Road, Negombo", "Negombo",
+                    District.GAMPAHA);
+            unit(market, "Shop 1", UnitType.SHOP, 0, 450, "55000.00", "Small shop on a busy street",
+                    "Good for a pharmacy, salon or phone shop. It has a glass front and a store room.");
+            unit(market, "Shop 2", UnitType.SHOP, 0, 900, "110000.00", "Large shop with parking",
+                    "A wide shop with air conditioning and parking for customers in front.",
+                    UnitFeature.PARKING, UnitFeature.AIR_CONDITIONING);
 
             LocalDate start = month.minusMonths(MONTHS);
             LocalDate end = start.plusYears(1).minusDays(1);
