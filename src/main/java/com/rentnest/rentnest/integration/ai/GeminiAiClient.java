@@ -12,6 +12,7 @@ import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
@@ -25,6 +26,7 @@ public class GeminiAiClient implements AiClient {
     private static final String ADDRESS = "https://generativelanguage.googleapis.com";
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration TIMEOUT = Duration.ofSeconds(25);
+    private static final Duration BUSY_WAIT = Duration.ofSeconds(1);
     private static final int MAX_TOKENS = 8000;
 
     private final JsonMapper json;
@@ -63,9 +65,7 @@ public class GeminiAiClient implements AiClient {
                         "responseMimeType", "application/json",
                         "responseJsonSchema", schema(answerType)));
         try {
-            byte[] body = client.post().uri("/v1beta/models/{model}:generateContent", model)
-                    .contentType(MediaType.APPLICATION_JSON).body(json.writeValueAsBytes(request))
-                    .retrieve().body(byte[].class);
+            byte[] body = sendWithRetry(json.writeValueAsBytes(request));
             // There is no candidate when a safety filter refuses the question.
             JsonNode candidate = json.readTree(body == null ? new byte[0] : body).path("candidates").path(0);
             String reason = candidate.path("finishReason").asString("none");
@@ -92,6 +92,28 @@ public class GeminiAiClient implements AiClient {
             log.warn("The AI could not be used: {}", e.getClass().getSimpleName());
             throw unavailable(e);
         }
+    }
+
+    /** The free service is often busy for a moment, so a 503 gets one more try. Other problems do not. */
+    private byte[] sendWithRetry(byte[] request) {
+        try {
+            return send(request);
+        } catch (HttpServerErrorException.ServiceUnavailable busy) {
+            log.info("The AI is busy. Trying one more time");
+            try {
+                Thread.sleep(BUSY_WAIT.toMillis());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw busy;
+            }
+            return send(request);
+        }
+    }
+
+    private byte[] send(byte[] request) {
+        return client.post().uri("/v1beta/models/{model}:generateContent", model)
+                .contentType(MediaType.APPLICATION_JSON).body(request)
+                .retrieve().body(byte[].class);
     }
 
     /** Describes a record of texts, yes/no values and enums. */

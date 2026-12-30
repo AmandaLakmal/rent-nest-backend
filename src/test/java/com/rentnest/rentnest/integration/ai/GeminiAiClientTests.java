@@ -11,6 +11,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,8 @@ class GeminiAiClientTests {
     private final JsonMapper json = JsonMapper.builder().build();
     private HttpServer server;
     private GeminiAiClient client;
+    private final AtomicInteger calls = new AtomicInteger();
+    private volatile int busyCalls;
     private volatile int status = 200;
     private volatile Object reply = reply("STOP", ANSWER);
     private volatile JsonNode sent;
@@ -38,12 +41,13 @@ class GeminiAiClientTests {
     void start() throws Exception {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/", exchange -> {
+            int call = calls.incrementAndGet();
             sent = json.readTree(exchange.getRequestBody().readAllBytes());
             path = exchange.getRequestURI().toString();
             key = exchange.getRequestHeaders().getFirst("x-goog-api-key");
             byte[] body = json.writeValueAsBytes(reply);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
-            exchange.sendResponseHeaders(status, body.length);
+            exchange.sendResponseHeaders(call <= busyCalls ? 503 : status, body.length);
             exchange.getResponseBody().write(body);
             exchange.close();
         });
@@ -90,6 +94,30 @@ class GeminiAiClientTests {
         assertUnavailable();
         server.stop(0);
         assertUnavailable();
+    }
+
+    @Test
+    void triesOneMoreTimeWhenTheServiceIsBusy() {
+        busyCalls = 1;
+
+        assertThat(client.ask("Rules", Map.of(), Sorted.class).category()).isEqualTo(RepairCategory.PLUMBING);
+        assertThat(calls).hasValue(2);
+    }
+
+    @Test
+    void givesUpAfterTheSecondBusyAnswer() {
+        busyCalls = 2;
+
+        assertUnavailable();
+        assertThat(calls).hasValue(2);
+    }
+
+    @Test
+    void doesNotRetryWhenTheFreeLimitIsUsedUp() {
+        status = 429;
+
+        assertUnavailable();
+        assertThat(calls).hasValue(1);
     }
 
     @Test
