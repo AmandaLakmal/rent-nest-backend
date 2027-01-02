@@ -22,6 +22,7 @@ import com.rentnest.rentnest.entity.User;
 import com.rentnest.rentnest.entity.UtilityBill;
 import com.rentnest.rentnest.entity.UtilityShare;
 import com.rentnest.rentnest.entity.enums.AuditAction;
+import com.rentnest.rentnest.entity.enums.DepositMethod;
 import com.rentnest.rentnest.entity.enums.District;
 import com.rentnest.rentnest.entity.enums.EnquiryStatus;
 import com.rentnest.rentnest.entity.enums.InspectionType;
@@ -310,6 +311,8 @@ public class DemoDataServiceImpl implements DemoDataService {
             lease.setEndDate(end);
             lease.setRent(unit.getMonthlyRent());
             lease.setDeposit(unit.getMonthlyRent().multiply(BigDecimal.valueOf(2)));
+            lease.setDepositReceivedOn(start);
+            lease.setDepositMethod(DepositMethod.BANK_TRANSFER);
             lease.setDueDay(dueDay);
             lease.setLateFee(money(lateFee));
             lease.setLateGraceDays(graceDays);
