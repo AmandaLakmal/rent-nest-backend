@@ -11,6 +11,8 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 public interface UserTokenRepository extends JpaRepository<UserToken, Long> {
+    Optional<UserToken> findByTokenHashAndType(String tokenHash, TokenType type);
+
     /** Locks the row, so two requests cannot use the same link. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from UserToken t where t.tokenHash = :hash and t.type = :type")
