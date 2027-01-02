@@ -45,7 +45,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/api/public/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/logout",
-                                "/api/auth/accept-invite", "/api/auth/forgot-password",
+                                "/api/auth/link", "/api/auth/accept-invite", "/api/auth/forgot-password",
                                 "/api/auth/reset-password").permitAll()
                         .requestMatchers("/api/auth/**", "/api/me/**").authenticated()
                         .requestMatchers("/api/owner/**").hasRole("SYSTEM_OWNER")

@@ -1,5 +1,7 @@
 package com.rentnest.rentnest.service.impl;
 
+import com.rentnest.rentnest.dto.auth.AccountLinkRequest;
+import com.rentnest.rentnest.dto.auth.AccountLinkResponse;
 import com.rentnest.rentnest.dto.auth.CurrentUserResponse;
 import com.rentnest.rentnest.dto.auth.LoginRequest;
 import com.rentnest.rentnest.dto.auth.NewPasswordRequest;
@@ -61,6 +63,12 @@ public class AuthServiceImpl implements AuthService {
         User user = userRepository.findByIdAndCompanyId(current.id(), current.companyId())
                 .orElseThrow(() -> new NotFoundException("User not found"));
         return userMapper.toCurrentUser(user, companyOf(user));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AccountLinkResponse findLink(AccountLinkRequest request) {
+        return new AccountLinkResponse(accountLinkService.find(request.token(), request.type()).getEmail());
     }
 
     @Override

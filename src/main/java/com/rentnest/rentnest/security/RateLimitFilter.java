@@ -21,6 +21,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             "/api/auth/forgot-password", 5,
             "/api/auth/reset-password", 20,
             "/api/auth/accept-invite", 20,
+            "/api/auth/link", 60,
             "/api/public/companies", 10,
             ENQUIRIES, 10);
 

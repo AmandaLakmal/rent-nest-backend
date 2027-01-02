@@ -18,6 +18,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -49,16 +50,29 @@ public class AccountLinkServiceImpl implements AccountLinkService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public User find(String token, TokenType type) {
+        return userOf(working(tokenRepository.findByTokenHashAndType(sha256(token), type), clock.instant()));
+    }
+
+    @Override
     @Transactional
     public User use(String token, TokenType type) {
         Instant now = clock.instant();
-        UserToken found = tokenRepository.findForUse(sha256(token), type)
-                .filter(t -> t.getUsedAt() == null && t.getExpiresAt().isAfter(now))
-                .orElseThrow(AccountLinkServiceImpl::badLink);
-        User user = userRepository.findWorking(found.getUserId(), found.getCompanyId())
-                .orElseThrow(AccountLinkServiceImpl::badLink);
+        UserToken found = working(tokenRepository.findForUse(sha256(token), type), now);
+        User user = userOf(found);
         found.setUsedAt(now);
         return user;
+    }
+
+    private static UserToken working(Optional<UserToken> token, Instant now) {
+        return token.filter(t -> t.getUsedAt() == null && t.getExpiresAt().isAfter(now))
+                .orElseThrow(AccountLinkServiceImpl::badLink);
+    }
+
+    private User userOf(UserToken token) {
+        return userRepository.findWorking(token.getUserId(), token.getCompanyId())
+                .orElseThrow(AccountLinkServiceImpl::badLink);
     }
 
     private static BusinessRuleException badLink() {

@@ -1,5 +1,7 @@
 package com.rentnest.rentnest.controller;
 
+import com.rentnest.rentnest.dto.auth.AccountLinkRequest;
+import com.rentnest.rentnest.dto.auth.AccountLinkResponse;
 import com.rentnest.rentnest.dto.auth.CurrentUserResponse;
 import com.rentnest.rentnest.dto.auth.ForgotPasswordRequest;
 import com.rentnest.rentnest.dto.auth.LoginRequest;
@@ -45,6 +47,11 @@ public class AuthController {
     @GetMapping("/me")
     public CurrentUserResponse me() {
         return authService.me(currentUser.get());
+    }
+
+    @PostMapping("/link")
+    public AccountLinkResponse findLink(@Valid @RequestBody AccountLinkRequest body) {
+        return authService.findLink(body);
     }
 
     @PostMapping("/accept-invite")

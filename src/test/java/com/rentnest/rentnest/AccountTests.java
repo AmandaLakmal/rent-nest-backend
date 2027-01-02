@@ -12,6 +12,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.ResultActions;
 
 class AccountTests extends ApiTest {
 
@@ -138,6 +139,31 @@ class AccountTests extends ApiTest {
         postAs(null, "/api/auth/accept-invite", tokenJson(invite.token(), "another password"))
                 .andExpect(status().isUnprocessableContent());
         login("kamala@alpha.lk", PASSWORD);
+    }
+
+    @Test
+    void aWorkingLinkShowsItsEmailWithoutBeingUsedUp() throws Exception {
+        MockHttpSession admin = signUp("alpha");
+        createUser(admin, "kamala@alpha.lk", "TENANT");
+        String invite = mail.next().token();
+        for (int i = 0; i < 2; i++) {
+            findLink(invite, "INVITE").andExpect(status().isOk()).andExpect(jsonPath("$.email").value("kamala@alpha.lk"));
+        }
+        findLink(invite, "PASSWORD_RESET").andExpect(status().isUnprocessableContent());
+        findLink("wrong", "INVITE").andExpect(status().isUnprocessableContent());
+        postAs(null, "/api/auth/accept-invite", tokenJson(invite, PASSWORD)).andExpect(status().isOk());
+        findLink(invite, "INVITE").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.email").doesNotExist());
+
+        postAs(null, "/api/auth/forgot-password", "{\"email\":\"kamala@alpha.lk\"}").andExpect(status().isNoContent());
+        String reset = mail.next().token();
+        findLink(reset, "PASSWORD_RESET").andExpect(status().isOk()).andExpect(jsonPath("$.email").value("kamala@alpha.lk"));
+        jdbc.update("update user_tokens set expires_at = date_sub(utc_timestamp(), interval 1 second)");
+        findLink(reset, "PASSWORD_RESET").andExpect(status().isUnprocessableContent());
+    }
+
+    private ResultActions findLink(String token, String type) throws Exception {
+        return postAs(null, "/api/auth/link", "{\"token\":\"%s\",\"type\":\"%s\"}".formatted(token, type));
     }
 
     @Test
