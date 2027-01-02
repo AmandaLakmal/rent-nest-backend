@@ -1,5 +1,6 @@
 package com.rentnest.rentnest.service.impl;
 
+import com.rentnest.rentnest.config.AppProperties;
 import com.rentnest.rentnest.dto.property.PhotoResponse;
 import com.rentnest.rentnest.entity.StoredFile;
 import com.rentnest.rentnest.entity.Unit;
@@ -18,6 +19,7 @@ import com.rentnest.rentnest.repository.UnitRepository;
 import com.rentnest.rentnest.security.CurrentUser;
 import com.rentnest.rentnest.security.CurrentUserProvider;
 import com.rentnest.rentnest.security.PropertyScope;
+import com.rentnest.rentnest.security.RateLimiter;
 import com.rentnest.rentnest.service.FileService;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -37,6 +39,7 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 public class FileServiceImpl implements FileService {
     private static final int MAX_PHOTOS = 10;
+    private static final int UPLOADS_PER_USER = 100;
     private static final int MAX_NAME = 200;
     private static final String JPEG = "image/jpeg";
     private static final String PDF = "application/pdf";
@@ -50,16 +53,29 @@ public class FileServiceImpl implements FileService {
     private final FileStorage storage;
     private final PhotoCleaner photoCleaner;
     private final CurrentUserProvider currentUser;
+    private final RateLimiter rateLimiter;
+    private final AppProperties properties;
     private final PropertyMapper propertyMapper;
     private final TransactionTemplate transaction;
 
     @Override
     public <T> T savePhoto(MultipartFile file, Function<Long, T> save) {
+        checkLimits();
         return store(file, photoCleaner.clean(bytes(file)), JPEG, save);
+    }
+
+    /** Checked before the picture is opened, because that takes the most work. */
+    private void checkLimits() {
+        CurrentUser user = currentUser.get();
+        rateLimiter.check("upload|" + user.id(), UPLOADS_PER_USER);
+        if (fileRepository.bytesOf(user.companyId()) >= properties.companyStorageMb() * 1024 * 1024) {
+            throw new BusinessRuleException("Your company has used all of its space for files. Remove old photos first");
+        }
     }
 
     @Override
     public <T> T saveSlip(MultipartFile file, Function<Long, T> save) {
+        checkLimits();
         byte[] content = bytes(file);
         // Checked by content, because a file name proves nothing.
         if (Arrays.equals(content, 0, Math.min(PDF_START.length, content.length), PDF_START, 0, PDF_START.length)) {

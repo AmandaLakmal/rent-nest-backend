@@ -52,7 +52,7 @@ class GeminiAiClientTests {
             exchange.close();
         });
         server.start();
-        client = new GeminiAiClient(new AiProperties("", "", "test-key", "test-model"), json,
+        client = new GeminiAiClient(new AiProperties("", "", "test-key", "test-model", 200), json,
                 "http://localhost:" + server.getAddress().getPort());
     }
 
@@ -126,15 +126,15 @@ class GeminiAiClientTests {
         MockEnvironment production = new MockEnvironment();
         production.setActiveProfiles("prod");
         AiConfig config = new AiConfig();
-        AiProperties onlyGemini = new AiProperties("", "model", "gemini-key", "model");
+        AiProperties onlyGemini = new AiProperties("", "model", "gemini-key", "model", 200);
 
         assertThat(config.aiClient(onlyGemini, json, local)).isInstanceOf(GeminiAiClient.class);
         AiClient live = config.aiClient(onlyGemini, json, production);
         assertThat(live).isInstanceOf(ClaudeAiClient.class);
         assertThat(live.isReady()).isFalse();
-        assertThat(config.aiClient(new AiProperties("claude-key", "model", "gemini-key", "model"), json, local))
+        assertThat(config.aiClient(new AiProperties("claude-key", "model", "gemini-key", "model", 200), json, local))
                 .isInstanceOf(ClaudeAiClient.class);
-        assertThat(config.aiClient(new AiProperties("", "model", "", "model"), json, local).isReady()).isFalse();
+        assertThat(config.aiClient(new AiProperties("", "model", "", "model", 200), json, local).isReady()).isFalse();
         assertThat(onlyGemini.toString()).doesNotContain("gemini-key");
     }
 

@@ -1,5 +1,6 @@
 package com.rentnest.rentnest.service.impl;
 
+import com.rentnest.rentnest.config.AiProperties;
 import com.rentnest.rentnest.dto.ai.LeaseAnswerResponse;
 import com.rentnest.rentnest.dto.ai.LeaseQuestionRequest;
 import com.rentnest.rentnest.dto.repair.RepairResponse;
@@ -69,6 +70,7 @@ public class AiServiceImpl implements AiService {
             Copy money amounts as the lease writes them. Never add, multiply or work out an amount.""";
 
     private final AiClient aiClient;
+    private final AiProperties properties;
     private final AiUsageRepository usageRepository;
     private final RepairSuggestionRepository suggestionRepository;
     private final MaintenanceRequestRepository repairRepository;
@@ -151,11 +153,15 @@ public class AiServiceImpl implements AiService {
         CurrentUser user = currentUser.get();
         LocalDate today = LocalDate.now(clock);
         Integer calls = transaction.execute(status -> {
-            usageRepository.count(user.companyId(), user.id(), feature.name(), today);
+            usageRepository.count(user.companyId(), user.id(), feature.name(), today, CALLS_PER_DAY + 1);
             return usageRepository.callsOn(user.companyId(), user.id(), feature, today);
         });
         if (calls > CALLS_PER_DAY) {
             throw new TooManyAttemptsException("You have used the AI helper 20 times today. Try again tomorrow");
+        }
+        if (usageRepository.allCallsOn(today) > properties.dailyLimit()) {
+            log.warn("The daily AI limit of {} calls is reached", properties.dailyLimit());
+            throw new TooManyAttemptsException("The AI helper is very busy today. Try again tomorrow");
         }
     }
 

@@ -5,7 +5,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /** @param appDomain main domain, or empty in development, where there are no subdomains */
 @ConfigurationProperties("rentnest")
-public record AppProperties(String appDomain, String siteUrl, boolean logEmails, String uploadDir) {
+public record AppProperties(String appDomain, String siteUrl, boolean logEmails, String uploadDir, long companyStorageMb) {
     public boolean hasDomain() {
         return appDomain != null && !appDomain.isBlank();
     }

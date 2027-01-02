@@ -10,6 +10,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Iterator;
 import java.util.Set;
+import java.util.concurrent.Semaphore;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
@@ -25,7 +26,19 @@ public class PhotoCleaner {
     private static final long MAX_PIXELS = 50_000_000;
     private static final Set<String> FORMATS = Set.of("jpeg", "png");
 
+    /** An open picture needs up to 200 MB, so only a few are opened together. The others wait their turn. */
+    private final Semaphore turns = new Semaphore(2, true);
+
     public byte[] clean(byte[] upload) {
+        turns.acquireUninterruptibly();
+        try {
+            return read(upload);
+        } finally {
+            turns.release();
+        }
+    }
+
+    private static byte[] read(byte[] upload) {
         try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(upload))) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
             if (!readers.hasNext()) {
