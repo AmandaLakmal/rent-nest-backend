@@ -31,12 +31,11 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: maven
+      # GitHub already has MySQL 8.4 on this computer, with the login root and root.
       - name: Start MySQL 8.4
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -yq mysql-server
           sudo systemctl start mysql
-          sudo mysql -e "CREATE DATABASE rentnest_test; CREATE USER 'rentnest'@'localhost' IDENTIFIED BY '$DB_PASSWORD'; GRANT ALL ON rentnest_test.* TO 'rentnest'@'localhost';"
+          mysql -uroot -proot -e "CREATE DATABASE rentnest_test; CREATE USER 'rentnest'@'localhost' IDENTIFIED BY '$DB_PASSWORD'; GRANT ALL ON rentnest_test.* TO 'rentnest'@'localhost';"
       - run: sh mvnw -B -ntp test
 
   package:
