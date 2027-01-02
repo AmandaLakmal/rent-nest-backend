@@ -1,0 +1,28 @@
+# /etc/systemd/system/rentnest.service
+[Unit]
+Description=RentNest
+After=network-online.target mysql.service
+Wants=network-online.target
+# After 5 failed starts in 10 minutes it stops trying, so a wrong setting does not restart it all day.
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+User=rentnest
+WorkingDirectory=/opt/rentnest
+EnvironmentFile=/etc/rentnest/rentnest.env
+# Fixed memory limits, so RentNest and MySQL fit on a small server.
+ExecStart=/usr/bin/java -Xms256m -Xmx640m -XX:MaxMetaspaceSize=256m -jar /opt/rentnest/rentnest.war
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=10
+
+# The program can write only to its own folder.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/rentnest
+
+[Install]
+WantedBy=multi-user.target

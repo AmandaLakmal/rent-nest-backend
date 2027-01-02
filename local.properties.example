@@ -21,6 +21,11 @@ TEST_DB_URL=jdbc:mysql://localhost:3306/rentnest_test?createDatabaseIfNotExist=t
 # Gemini is free, for dummy data only. Never use it with real customers.
 #ANTHROPIC_API_KEY=
 #GEMINI_API_KEY=
+# Most AI calls of all users together in one day
+#AI_DAILY_LIMIT=200
+
+# Most space for the files of one company, in MB
+#COMPANY_STORAGE_MB=1024
 
 # Demo companies and logins (optional, at least 8 characters). See the README.
 #DEMO_PASSWORD=
