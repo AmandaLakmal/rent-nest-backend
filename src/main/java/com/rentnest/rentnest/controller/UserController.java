@@ -1,6 +1,8 @@
 package com.rentnest.rentnest.controller;
 
 import com.rentnest.rentnest.dto.common.PageResponse;
+import com.rentnest.rentnest.dto.user.InviteRequest;
+import com.rentnest.rentnest.dto.user.InviteResponse;
 import com.rentnest.rentnest.dto.user.UserCreateRequest;
 import com.rentnest.rentnest.dto.user.UserResponse;
 import com.rentnest.rentnest.dto.user.UserUpdateRequest;
@@ -34,7 +36,7 @@ public class UserController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public UserResponse create(@Valid @RequestBody UserCreateRequest body) {
+    public InviteResponse create(@Valid @RequestBody UserCreateRequest body) {
         return userService.create(body);
     }
 
@@ -44,8 +46,7 @@ public class UserController {
     }
 
     @PostMapping("/{id}/invite")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void resendInvite(@PathVariable Long id) {
-        userService.resendInvite(id);
+    public InviteResponse resendInvite(@PathVariable Long id, @Valid @RequestBody InviteRequest body) {
+        return userService.resendInvite(id, body.sendBy());
     }
 }

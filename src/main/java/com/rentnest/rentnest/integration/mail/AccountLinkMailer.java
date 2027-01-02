@@ -21,8 +21,7 @@ public class AccountLinkMailer {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void send(AccountLinkCreated event) {
         boolean invite = event.type() == TokenType.INVITE;
-        // After '#', so the token is not sent to servers or saved in their logs.
-        String link = properties.siteUrl() + (invite ? "/accept-invite" : "/reset-password") + "#token=" + event.token();
+        String link = properties.accountLink(event.type(), event.token());
         String subject = invite ? "Your RentNest account for " + event.companyName() : "Choose a new RentNest password";
         String text = invite
                 ? "Hello %s,%n%n%s has created a RentNest account for you. Open this link to choose your password:%n%n%s%n%nThe link works once, for 7 days."

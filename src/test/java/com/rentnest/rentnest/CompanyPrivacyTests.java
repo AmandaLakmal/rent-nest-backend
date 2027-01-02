@@ -24,7 +24,7 @@ class CompanyPrivacyTests extends ApiTest {
                 .andExpect(jsonPath("$.items", hasSize(1)))
                 .andExpect(jsonPath("$.items[0].email").value("admin@alpha.lk"));
         putAs(a, "/api/users/" + userOfB, UPDATE).andExpect(status().isNotFound());
-        postAs(a, "/api/users/" + userOfB + "/invite", null).andExpect(status().isNotFound());
+        postAs(a, "/api/users/" + userOfB + "/invite", "{\"sendBy\":\"WHATSAPP\"}").andExpect(status().isNotFound());
 
         assertThat(jdbc.queryForObject("select full_name from users where id = ?", String.class, userOfB))
                 .isEqualTo("Kamala Silva");
@@ -36,7 +36,7 @@ class CompanyPrivacyTests extends ApiTest {
         signUp("beta");
         Long idOfB = jdbc.queryForObject("select id from companies where subdomain = 'beta'", Long.class);
         postAs(a, "/api/users", """
-                {"fullName":"X","email":"x@alpha.lk","role":"WORKER","companyId":%d,"company_id":%d}"""
+                {"fullName":"X","email":"x@alpha.lk","role":"WORKER","sendBy":"EMAIL","companyId":%d,"company_id":%d}"""
                 .formatted(idOfB, idOfB));
         assertThat(jdbc.queryForObject("select count(*) from users where company_id = ?", Integer.class, idOfB))
                 .isEqualTo(1);
@@ -51,7 +51,7 @@ class CompanyPrivacyTests extends ApiTest {
         MockHttpSession user = login("user@alpha.lk", PASSWORD);
 
         getAs(user, "/api/users").andExpect(status().isForbidden()).andExpect(jsonPath("$.status").value(403));
-        postAs(user, "/api/users", "{\"fullName\":\"X\",\"email\":\"x@x.lk\",\"role\":\"COMPANY_ADMIN\"}")
+        postAs(user, "/api/users", "{\"fullName\":\"X\",\"email\":\"x@x.lk\",\"role\":\"COMPANY_ADMIN\",\"sendBy\":\"EMAIL\"}")
                 .andExpect(status().isForbidden());
     }
 

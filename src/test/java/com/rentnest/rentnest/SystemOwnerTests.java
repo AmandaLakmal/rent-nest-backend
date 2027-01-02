@@ -68,7 +68,7 @@ class SystemOwnerTests extends ApiTest {
         // The runner must not stop the application.
         new SystemOwnerRunner(owners, "admin@alpha.lk", PASSWORD).run(null);
 
-        postAs(admin, "/api/users", "{\"fullName\":\"X\",\"email\":\"x@alpha.lk\",\"role\":\"SYSTEM_OWNER\"}")
+        postAs(admin, "/api/users", "{\"fullName\":\"X\",\"email\":\"x@alpha.lk\",\"role\":\"SYSTEM_OWNER\",\"sendBy\":\"EMAIL\"}")
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.role").exists());
         long worker = createUser(admin, "w@alpha.lk", "WORKER");
         putAs(admin, "/api/users/" + worker, "{\"fullName\":\"W\",\"role\":\"SYSTEM_OWNER\",\"active\":true}")

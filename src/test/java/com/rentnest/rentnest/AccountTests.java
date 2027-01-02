@@ -1,10 +1,15 @@
 package com.rentnest.rentnest;
 
+import static org.hamcrest.Matchers.hasSize;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
+import java.util.List;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -183,11 +188,54 @@ class AccountTests extends ApiTest {
         MockHttpSession admin = signUp("alpha");
         long id = createUser(admin, "kamala@alpha.lk", "TENANT");
         String first = mail.next().token();
-        postAs(admin, "/api/users/" + id + "/invite", null).andExpect(status().isNoContent());
+        postAs(admin, "/api/users/" + id + "/invite", "{\"sendBy\":\"EMAIL\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.whatsAppUrl").isEmpty());
         String second = mail.next().token();
         postAs(null, "/api/auth/accept-invite", tokenJson(first, PASSWORD))
                 .andExpect(status().isUnprocessableContent());
         postAs(null, "/api/auth/accept-invite", tokenJson(second, PASSWORD)).andExpect(status().isOk());
+    }
+
+    @Test
+    void aWhatsAppInviteGivesTheAdminAMessageAndSendsNoEmail() throws Exception {
+        MockHttpSession admin = signUp("alpha");
+        String json = "{\"fullName\":\"Kamala Silva\",\"email\":\"kamala@alpha.lk\",\"phone\":\"%s\",\"role\":\"TENANT\",\"sendBy\":\"WHATSAPP\"}";
+        for (String wrong : List.of("", "011 234 5678", "+94 11 234 5678")) {
+            postAs(admin, "/api/users", json.formatted(wrong)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.fields.phone").exists());
+        }
+        // A refused invite leaves no half-made user behind.
+        getAs(admin, "/api/users").andExpect(jsonPath("$.items", hasSize(1)));
+
+        String answer = postAs(admin, "/api/users", json.formatted("077 123 4567")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.user.status").value("INVITED")).andReturn().getResponse().getContentAsString();
+        String first = JsonPath.read(answer, "$.whatsAppUrl");
+        assertThat(first).startsWith("https://wa.me/94771234567?text=Hello%20Kamala%20Silva").doesNotContain("+", "#");
+        long id = ((Number) JsonPath.read(answer, "$.user.id")).longValue();
+        String second = JsonPath.read(postAs(admin, "/api/users/" + id + "/invite", "{\"sendBy\":\"WHATSAPP\"}")
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.whatsAppUrl");
+        assertThat(mail.sent).isEmpty();
+
+        postAs(null, "/api/auth/accept-invite", tokenJson(tokenIn(first), PASSWORD)).andExpect(status().isUnprocessableContent());
+        postAs(null, "/api/auth/accept-invite", tokenJson(tokenIn(second), PASSWORD)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("TENANT"));
+        postAs(admin, "/api/users/" + id + "/invite", "{\"sendBy\":\"WHATSAPP\"}").andExpect(status().isUnprocessableContent());
+        postAs(admin, "/api/users/" + id + "/invite", "{}").andExpect(status().isBadRequest());
+    }
+
+    private static String tokenIn(String whatsAppUrl) {
+        return new Email("", "", URLDecoder.decode(whatsAppUrl, StandardCharsets.UTF_8)).token();
+    }
+
+    @Test
+    void oneCompanyCannotSendInvitesWithoutEnd() throws Exception {
+        MockHttpSession admin = signUp("alpha");
+        long id = createUser(admin, "kamala@alpha.lk", "TENANT");
+        for (int i = 1; i < 30; i++) {
+            postAs(admin, "/api/users/" + id + "/invite", "{\"sendBy\":\"EMAIL\"}").andExpect(status().isOk());
+        }
+        postAs(admin, "/api/users/" + id + "/invite", "{\"sendBy\":\"EMAIL\"}").andExpect(status().isTooManyRequests());
+        createUser(signUp("beta"), "sunil@beta.lk", "WORKER");
     }
 
     @Test

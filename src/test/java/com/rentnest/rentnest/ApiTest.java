@@ -223,9 +223,9 @@ abstract class ApiTest {
 
     long createUser(MockHttpSession admin, String email, String role) throws Exception {
         MvcResult result = postAs(admin, "/api/users",
-                "{\"fullName\":\"Kamala Silva\",\"email\":\"%s\",\"role\":\"%s\"}".formatted(email, role)).andReturn();
+                "{\"fullName\":\"Kamala Silva\",\"email\":\"%s\",\"role\":\"%s\",\"sendBy\":\"EMAIL\"}".formatted(email, role)).andReturn();
         assertThat(result.getResponse().getStatus()).isEqualTo(201);
-        return ((Number) JsonPath.read(result.getResponse().getContentAsString(), "$.id")).longValue();
+        return ((Number) JsonPath.read(result.getResponse().getContentAsString(), "$.user.id")).longValue();
     }
 
     static MockHttpSession sessionOf(MvcResult result) {

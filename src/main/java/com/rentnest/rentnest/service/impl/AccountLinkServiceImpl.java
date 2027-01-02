@@ -1,5 +1,6 @@
 package com.rentnest.rentnest.service.impl;
 
+import com.rentnest.rentnest.config.AppProperties;
 import com.rentnest.rentnest.entity.Company;
 import com.rentnest.rentnest.entity.User;
 import com.rentnest.rentnest.entity.UserToken;
@@ -33,20 +34,32 @@ public class AccountLinkServiceImpl implements AccountLinkService {
     private final UserRepository userRepository;
     private final CompanyRepository companyRepository;
     private final ApplicationEventPublisher events;
+    private final AppProperties properties;
     private final Clock clock;
 
     @Override
     @Transactional
     public void send(User user, TokenType type) {
+        String token = newToken(user, type);
+        Company company = companyRepository.getReferenceById(user.getCompanyId());
+        events.publishEvent(
+                new AccountLinkCreated(user.getEmail(), user.getFullName(), company.getName(), type, token));
+    }
+
+    @Override
+    @Transactional
+    public String create(User user, TokenType type) {
+        return properties.accountLink(type, newToken(user, type));
+    }
+
+    private String newToken(User user, TokenType type) {
         Instant now = clock.instant();
         tokenRepository.cancelUnused(user.getId(), type, now);
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         tokenRepository.save(new UserToken(user, type, sha256(token), now.plus(type.getLifetime())));
-        Company company = companyRepository.getReferenceById(user.getCompanyId());
-        events.publishEvent(
-                new AccountLinkCreated(user.getEmail(), user.getFullName(), company.getName(), type, token));
+        return token;
     }
 
     @Override
