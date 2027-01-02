@@ -180,6 +180,29 @@ class AiTests extends ApiTest {
     }
 
     @Test
+    void allUsersTogetherHaveADailyLimit() throws Exception {
+        ai.answer = new LeaseAnswer(false, "", "", "");
+        ask(tenant, "First").andExpect(status().isOk());
+        // Another person used the rest of the 200 calls.
+        jdbc.update("insert into ai_usage (company_id, user_id, feature, used_on, calls, created_at)"
+                + " select company_id, id, 'LEASE_QUESTION', (select used_on from (select used_on from ai_usage) u), 199,"
+                + " utc_timestamp(6) from users where role = 'COMPANY_ADMIN' limit 1");
+        ask(tenant, "Too many").andExpect(status().isTooManyRequests());
+        assertThat(ai.calls).hasValue(1);
+    }
+
+    @Test
+    void oneUserCannotUseUpTheLimitOfEverybody() throws Exception {
+        ai.answer = new LeaseAnswer(false, "", "", "");
+        ask(tenant, "First").andExpect(status().isOk());
+        jdbc.update("update ai_usage set calls = 20");
+        for (int i = 0; i < 3; i++) {
+            ask(tenant, "Again").andExpect(status().isTooManyRequests());
+        }
+        assertThat(jdbc.queryForObject("select calls from ai_usage", Integer.class)).isEqualTo(21);
+    }
+
+    @Test
     void askingTogetherSavesOneSuggestion() throws Exception {
         long repair = report();
         assertThat(together(() -> suggest(tenant, repair).andReturn().getResponse().getStatus()))

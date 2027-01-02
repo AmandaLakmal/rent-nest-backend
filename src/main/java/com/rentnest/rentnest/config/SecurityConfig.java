@@ -20,10 +20,15 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
+    /** Pages may load code and data only from RentNest. Forms may also go to PayHere. */
+    private static final String PAGE_RULES = "default-src 'self'; img-src 'self' data: blob:;"
+            + " style-src 'self' 'unsafe-inline'; font-src 'self' data:; form-action 'self' https://*.payhere.lk;"
+            + " base-uri 'self'; frame-ancestors 'none'";
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AppProperties properties, Environment environment,
@@ -38,6 +43,9 @@ public class SecurityConfig {
         });
 
         return http
+                .headers(headers -> headers
+                        .contentSecurityPolicy(rules -> rules.policyDirectives(PAGE_RULES))
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)))
                 .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfCookie)
                         // PayHere cannot send our token. PaymentService checks its signature instead.
                         .ignoringRequestMatchers("/api/public/payments/payhere/notify"))

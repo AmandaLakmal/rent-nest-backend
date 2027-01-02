@@ -29,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
     private static final int LOGIN_ATTEMPTS_PER_EMAIL = 10;
+    private static final int RESETS_PER_EMAIL = 5;
 
     private final UserRepository userRepository;
     private final CompanyRepository companyRepository;
@@ -82,6 +83,8 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void forgotPassword(String email) {
+        // Counted for every address, so the answer does not show who has an account.
+        rateLimiter.check("forgot|" + normal(email), RESETS_PER_EMAIL);
         userRepository.findByEmail(normal(email))
                 .filter(user -> user.getStatus() == UserStatus.ACTIVE && companyOf(user).isOn())
                 .ifPresent(user -> accountLinkService.send(user, TokenType.PASSWORD_RESET));
