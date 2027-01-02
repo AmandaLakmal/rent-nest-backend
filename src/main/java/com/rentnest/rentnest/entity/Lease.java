@@ -1,5 +1,6 @@
 package com.rentnest.rentnest.entity;
 
+import com.rentnest.rentnest.entity.enums.DepositMethod;
 import com.rentnest.rentnest.entity.enums.LeaseStatus;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -25,6 +26,10 @@ public class Lease extends CompanyEntity {
     private LocalDate endDate;
     private BigDecimal rent;
     private BigDecimal deposit;
+    /** Empty until staff say that the deposit has arrived. */
+    private LocalDate depositReceivedOn;
+    @Enumerated(EnumType.STRING)
+    private DepositMethod depositMethod;
     private int dueDay;
     private BigDecimal lateFee;
     private int lateGraceDays;

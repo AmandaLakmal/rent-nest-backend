@@ -162,6 +162,11 @@ public class LeaseServiceImpl implements LeaseService {
             if (old.getRent().compareTo(lease.getRent()) != 0) {
                 auditService.rentChanged(unit, propertyName(unit), old.getRent(), lease.getRent());
             }
+            // When the new deposit is higher, there is more to pay, so staff mark it again.
+            if (lease.getDeposit().compareTo(heldDeposit(old)) <= 0) {
+                lease.setDepositReceivedOn(old.getDepositReceivedOn());
+                lease.setDepositMethod(old.getDepositMethod());
+            }
         }
         return get(id);
     }
@@ -240,9 +245,7 @@ public class LeaseServiceImpl implements LeaseService {
         next.setStartDate(old.getEndDate().plusDays(1));
         next.setEndDate(next.getStartDate().plus(Period.between(old.getStartDate(), next.getStartDate())).minusDays(1));
         next.setRent(old.getRent());
-        BigDecimal deducted = deductionRepository.findByCompanyIdAndLeaseIdOrderById(old.getCompanyId(), id).stream()
-                .map(DepositDeduction::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        next.setDeposit(old.getDeposit().subtract(deducted));
+        next.setDeposit(heldDeposit(old));
         next.setDueDay(old.getDueDay());
         next.setLateFee(old.getLateFee());
         next.setLateGraceDays(old.getLateGraceDays());
@@ -351,6 +354,11 @@ public class LeaseServiceImpl implements LeaseService {
     private List<String> clauses(Lease lease) {
         return clauseRepository.findByCompanyIdAndLeaseIdOrderByClauseNumber(lease.getCompanyId(), lease.getId())
                 .stream().map(LeaseClause::getText).toList();
+    }
+
+    private BigDecimal heldDeposit(Lease lease) {
+        return deductionRepository.findByCompanyIdAndLeaseIdOrderById(lease.getCompanyId(), lease.getId()).stream()
+                .map(DepositDeduction::getAmount).reduce(lease.getDeposit(), BigDecimal::subtract);
     }
 
     private LocalDate today() {

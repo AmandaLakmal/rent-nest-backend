@@ -4,6 +4,7 @@ import com.rentnest.rentnest.dto.audit.AuditLogResponse;
 import com.rentnest.rentnest.dto.common.PageResponse;
 import com.rentnest.rentnest.entity.AuditLog;
 import com.rentnest.rentnest.entity.DepositDeduction;
+import com.rentnest.rentnest.entity.Lease;
 import com.rentnest.rentnest.entity.Payment;
 import com.rentnest.rentnest.entity.Unit;
 import com.rentnest.rentnest.entity.enums.AuditAction;
@@ -33,6 +34,16 @@ public class AuditServiceImpl implements AuditService {
         auditLogRepository.save(new AuditLog(unit.getCompanyId(), currentUser.get().id(), unit.getPropertyId(),
                 AuditAction.RENT_CHANGED, "UNIT", unit.getId(), unit.getName() + ", " + propertyName,
                 oldRent.toPlainString(), newRent.toPlainString()));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void depositChanged(AuditAction action, Unit unit, String propertyName, Lease lease) {
+        String amount = lease.getDeposit().toPlainString();
+        boolean received = action == AuditAction.DEPOSIT_RECEIVED;
+        auditLogRepository.save(new AuditLog(unit.getCompanyId(), currentUser.get().id(), unit.getPropertyId(),
+                action, "LEASE", lease.getId(), shorten(unit.getName() + ", " + propertyName),
+                received ? null : amount, received ? amount : null));
     }
 
     @Override

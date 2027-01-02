@@ -82,6 +82,8 @@ class LeaseTests extends ApiTest {
         getAs(b, path + "/deductions").andExpect(status().isNotFound());
         addDeduction(b, lease, "1", null).andExpect(status().isNotFound());
         deleteAs(b, "/api/deductions/" + deduction).andExpect(status().isNotFound());
+        receiveDeposit(b, lease, today, "CASH").andExpect(status().isNotFound());
+        deleteAs(b, path + "/deposit-received").andExpect(status().isNotFound());
         MockHttpSession tenantB = join(b, "t@beta.lk", "TENANT");
         getAs(tenantB, path).andExpect(status().isNotFound());
         acknowledge(tenantB, record, true, "x").andExpect(status().isNotFound());
@@ -115,6 +117,8 @@ class LeaseTests extends ApiTest {
         postAs(tenant, "/api/leases", leaseJson(unit, tenantId, today, today.plusYears(1))).andExpect(status().isForbidden());
         terminate(tenant, lease, today).andExpect(status().isForbidden());
         addDeduction(tenant, lease, "1", null).andExpect(status().isForbidden());
+        receiveDeposit(tenant, lease, today, "CASH").andExpect(status().isForbidden());
+        deleteAs(tenant, path + "/deposit-received").andExpect(status().isForbidden());
 
         // A renewal stays hidden while it is a draft.
         postAs(admin, path + "/renew", null).andExpect(status().isCreated());
@@ -339,6 +343,67 @@ class LeaseTests extends ApiTest {
     }
 
     @Test
+    void staffMarkTheDepositAsReceivedAndCanUndoIt() throws Exception {
+        long lease = createLease(today, today.plusYears(1));
+        String path = "/api/leases/" + lease;
+        receiveDeposit(admin, lease, today, "CASH").andExpect(status().isUnprocessableContent());
+        postAs(admin, path + "/activate", null).andExpect(status().isOk());
+        getAs(tenant, path + "/deductions").andExpect(jsonPath("$.receivedOn").isEmpty());
+
+        receiveDeposit(admin, lease, today.plusDays(1), "CASH").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.receivedOn").exists());
+        putAs(admin, path + "/deposit-received", "{}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.receivedOn").exists()).andExpect(jsonPath("$.fields.method").exists());
+        String day = today.minusDays(2).toString();
+        receiveDeposit(admin, lease, today.minusDays(2), "BANK_TRANSFER").andExpect(status().isOk())
+                .andExpect(jsonPath("$.receivedOn").value(day)).andExpect(jsonPath("$.left").value(90000.0));
+        receiveDeposit(admin, lease, today, "CASH").andExpect(status().isConflict());
+        getAs(tenant, path + "/deductions").andExpect(jsonPath("$.receivedOn").value(day))
+                .andExpect(jsonPath("$.method").value("BANK_TRANSFER"));
+        // It is not a payment, so it is never income.
+        assertThat(count("select count(*) from payments")).isZero();
+
+        deleteAs(admin, path + "/deposit-received").andExpect(status().isOk())
+                .andExpect(jsonPath("$.receivedOn").isEmpty()).andExpect(jsonPath("$.method").isEmpty());
+        deleteAs(admin, path + "/deposit-received").andExpect(status().isOk());
+        getAs(admin, "/api/audit-logs").andExpect(jsonPath("$.items", hasSize(2)))
+                .andExpect(jsonPath("$.items[0].action").value("DEPOSIT_RECEIVED_UNDONE"))
+                .andExpect(jsonPath("$.items[0].oldValue").value("90000.00"))
+                .andExpect(jsonPath("$.items[1].action").value("DEPOSIT_RECEIVED"))
+                .andExpect(jsonPath("$.items[1].newValue").value("90000.00"));
+    }
+
+    @Test
+    void aLeaseWithoutADepositHasNothingToReceive() throws Exception {
+        long lease = activeLease(today, today.plusYears(1));
+        jdbc.update("update leases set deposit = 0 where id = ?", lease);
+        receiveDeposit(admin, lease, today, "CASH").andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void aRenewalKeepsTheReceivedDayUnlessThereIsMoreToPay() throws Exception {
+        LocalDate start = today.minusMonths(11);
+        LocalDate next = start.plusYears(1);
+        long lease = activeLease(start, next.minusDays(1));
+        receiveDeposit(admin, lease, start, "CASH").andExpect(status().isOk());
+
+        long same = idOf(postAs(admin, "/api/leases/" + lease + "/renew", null));
+        postAs(admin, "/api/leases/" + same + "/activate", null).andExpect(status().isOk());
+        getAs(tenant, "/api/leases/" + same + "/deductions").andExpect(jsonPath("$.receivedOn").value(start.toString()))
+                .andExpect(jsonPath("$.method").value("CASH"));
+        // The deposit now belongs to the new lease.
+        deleteAs(admin, "/api/leases/" + lease + "/deposit-received").andExpect(status().isUnprocessableContent());
+        postAs(admin, "/api/leases/" + same + "/terminate", "{\"reason\":\"Changed plans\"}").andExpect(status().isOk());
+
+        long higher = idOf(postAs(admin, "/api/leases/" + lease + "/renew", null));
+        putAs(admin, "/api/leases/" + higher, leaseJson(unit, tenantId, next, next.plusYears(1))
+                .replace("\"deposit\":90000", "\"deposit\":100000")).andExpect(status().isOk());
+        postAs(admin, "/api/leases/" + higher + "/activate", null).andExpect(status().isOk());
+        getAs(admin, "/api/leases/" + higher + "/deductions").andExpect(jsonPath("$.receivedOn").isEmpty());
+        receiveDeposit(admin, higher, today, "CASH").andExpect(status().isOk());
+    }
+
+    @Test
     void twoDeductionsAtTheSameMomentCannotPassTheDeposit() throws Exception {
         long lease = activeLease(today, today.plusYears(1));
         Callable<Integer> call = () -> addDeduction(admin, lease, "50000", null).andReturn().getResponse().getStatus();
@@ -414,6 +479,12 @@ class LeaseTests extends ApiTest {
     private ResultActions addRoomPhoto(MockHttpSession session, long record, long room) throws Exception {
         return send(multipart("/api/inspections/" + record + "/photos").file(photo(jpeg()))
                 .param("itemId", String.valueOf(room)), session, null);
+    }
+
+    private ResultActions receiveDeposit(MockHttpSession session, long lease, LocalDate day, String method)
+            throws Exception {
+        return putAs(session, "/api/leases/" + lease + "/deposit-received",
+                "{\"receivedOn\":\"%s\",\"method\":\"%s\"}".formatted(day, method));
     }
 
     private ResultActions addDeduction(MockHttpSession session, long lease, String amount, byte[] photo) throws Exception {

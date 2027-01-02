@@ -2,6 +2,7 @@ package com.rentnest.rentnest.controller;
 
 import com.rentnest.rentnest.dto.common.PageResponse;
 import com.rentnest.rentnest.dto.lease.DeductionRequest;
+import com.rentnest.rentnest.dto.lease.DepositReceivedRequest;
 import com.rentnest.rentnest.dto.lease.DepositResponse;
 import com.rentnest.rentnest.dto.lease.EndingLeaseResponse;
 import com.rentnest.rentnest.dto.lease.InspectionRequest;
@@ -125,6 +126,18 @@ public class LeaseController {
     @GetMapping("/{id}/deductions")
     public DepositResponse deductions(@PathVariable Long id) {
         return deductionService.get(id);
+    }
+
+    @StaffOnly
+    @PutMapping("/{id}/deposit-received")
+    public DepositResponse depositReceived(@PathVariable Long id, @Valid @RequestBody DepositReceivedRequest body) {
+        return deductionService.markReceived(id, body);
+    }
+
+    @StaffOnly
+    @DeleteMapping("/{id}/deposit-received")
+    public DepositResponse undoDepositReceived(@PathVariable Long id) {
+        return deductionService.undoReceived(id);
     }
 
     /** Sent as a form, because it can include a photo. */

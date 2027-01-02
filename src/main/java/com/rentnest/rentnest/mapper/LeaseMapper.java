@@ -74,7 +74,8 @@ public class LeaseMapper {
 
     public DepositResponse toDeposit(Lease lease, List<DepositDeduction> items, BigDecimal deducted,
             Map<Long, String> names) {
-        return new DepositResponse(lease.getDeposit(), deducted, lease.getDeposit().subtract(deducted),
+        return new DepositResponse(lease.getDeposit(), lease.getDepositReceivedOn(), lease.getDepositMethod(), deducted,
+                lease.getDeposit().subtract(deducted),
                 items.stream().map(d -> new DepositResponse.Item(d.getId(), d.getAmount(), d.getReason(),
                         d.getFileId() == null ? null : url(d.getFileId()), names.get(d.getCreatedBy()),
                         d.getCreatedAt())).toList());
