@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
@@ -67,6 +68,40 @@ class AccountTests extends ApiTest {
         signUp("alpha");
         postAs(null, "/api/public/companies", signUpJson(subdomain, "new@new.lk"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.subdomain").exists());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"Nimal Perera,nimal-perera", "José  D'Silva,jose-d-silva", "නිමල් පෙරේරා,landlord", "Admin,admin-2",
+            "Wickramasinghe Arachchige Don Nimal,wickramasinghe-arachchig"})
+    void aPersonWhoWorksAloneNeedsOnlyAName(String name, String address) throws Exception {
+        MockHttpSession session = sessionOf(postAs(null, "/api/public/companies", aloneJson(name, "a@a.lk"))
+                .andExpect(status().isCreated()).andReturn());
+        getAs(session, "/api/auth/me").andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("COMPANY_ADMIN"))
+                .andExpect(jsonPath("$.companyName").value(name))
+                .andExpect(jsonPath("$.subdomain").value(address));
+    }
+
+    @Test
+    void peopleWithTheSameNameGetDifferentAddresses() throws Exception {
+        for (int i = 1; i <= 3; i++) {
+            postAs(null, "/api/public/companies", aloneJson("Nimal Perera", "nimal" + i + "@a.lk"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.subdomain").value(i == 1 ? "nimal-perera" : "nimal-perera-" + i));
+        }
+    }
+
+    @Test
+    void aCompanyNeedsBothANameAndAnAddress() throws Exception {
+        String json = signUpJson("alpha", "a@a.lk");
+        postAs(null, "/api/public/companies", json.replace("\"companyName\":\"Company alpha\",", ""))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.companyName").exists());
+        postAs(null, "/api/public/companies", json.replace("\"subdomain\":\"alpha\",", ""))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.subdomain").exists());
+    }
+
+    private static String aloneJson(String name, String email) {
+        return "{\"fullName\":\"%s\",\"email\":\"%s\",\"password\":\"%s\"}".formatted(name, email, PASSWORD);
     }
 
     @Test
