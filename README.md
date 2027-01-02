@@ -1,6 +1,25 @@
 # RentNest backend
 
-Java 17, Spring Boot and MySQL.
+The server side of RentNest, a rental management system for Sri Lanka. Built with Java 17, Spring Boot and MySQL. The pages are in `rent-nest-frontend`.
+
+It does this work:
+
+- Properties, units, public listings and enquiries
+- Leases, deposits, and move-in and move-out records
+- Monthly bills, late fees, shared electricity and water bills, payment slips and PayHere card payments
+- Repairs with photos, and jobs for workers
+- Invites by email or WhatsApp, reminders, reports and an audit log
+- Optional AI help for repairs and for reading a lease
+
+## How it is kept safe
+
+| Goal | What is done |
+|---|---|
+| Confidentiality: only the right people see data | Each company's data is separate, and a record of another company answers 404. Passwords are stored with BCrypt. Uploaded files are private |
+| Integrity: data is correct | The server calculates all money. CSRF protection is on. PayHere messages are checked by signature. Important changes are written in the audit log |
+| Availability: it keeps working | Login, public forms, uploads, invites and AI have limits. If a new version does not answer, the old one comes back. The database and files are saved daily |
+
+Found a security problem? Please tell the owner privately, and do not open a public issue.
 
 ## Run it on your computer
 
@@ -47,6 +66,8 @@ GEMINI_API_KEY=your key
 
 Use free Gemini with dummy data only, because Google may keep and read free requests. The live server ignores this key. When both keys are set, Claude is used.
 
+All users together can make 200 AI calls in one day, so the bill stays small. Change it with `AI_DAILY_LIMIT`.
+
 Never put a key in Git.
 
 ## System owner (optional)
@@ -89,6 +110,21 @@ Changing `DEMO_PASSWORD` later does not change the logins. The data gets old, so
 
 Tests use only the `rentnest_test` database, and delete everything in it.
 
+GitHub runs the same tests on every push to `development` and `main`.
+
 ## Live server
 
-Use environment variables, not `local.properties`. Set `SPRING_PROFILES_ACTIVE=prod`, `APP_DOMAIN`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `MAIL_HOST`, `MAIL_USERNAME` and `MAIL_PASSWORD`. For online payment, also set `PAYHERE_MERCHANT_ID` and `PAYHERE_MERCHANT_SECRET`. For AI help, set `ANTHROPIC_API_KEY`. For real payments, set `PAYHERE_CHECKOUT_URL` to the live PayHere address. The application refuses to start without `APP_DOMAIN`.
+The live server is Ubuntu with Nginx, MySQL and systemd. Docker is not used. Everything it needs is in `deploy/`:
+
+| File | Use |
+|---|---|
+| `rentnest.env.example` | All settings. Copy it to the server and fill it in there |
+| `rentnest.service` | Starts RentNest and keeps it running |
+| `nginx.conf`, `rentnest-proxy.conf` | HTTPS and request limits |
+| `update-cloudflare-ips.sh` | Makes the list of Cloudflare addresses that Nginx trusts |
+| `release.sh` | Starts a new version, and brings back the old one if it fails |
+| `backup.sh` | Saves the database and files each day |
+
+A push to `main` tests the code and builds one WAR file with the pages inside. It goes to the server only when the GitHub variable `DEPLOY_ENABLED` is `true`.
+
+The live server uses environment variables, not `local.properties`. It refuses to start without `APP_DOMAIN`.
