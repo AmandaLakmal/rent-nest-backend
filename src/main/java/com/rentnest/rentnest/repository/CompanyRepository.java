@@ -2,6 +2,7 @@ package com.rentnest.rentnest.repository;
 
 import com.rentnest.rentnest.entity.Company;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -29,6 +30,10 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
     }
 
     boolean existsBySubdomain(String subdomain);
+
+    /** @param start small letters, numbers and hyphens only */
+    @Query("select c.subdomain from Company c where c.subdomain like concat(:start, '%')")
+    Set<String> findSubdomainsStartingWith(String start);
 
     Optional<Company> findBySubdomain(String subdomain);
 
