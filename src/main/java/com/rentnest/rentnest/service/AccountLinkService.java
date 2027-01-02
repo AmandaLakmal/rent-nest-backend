@@ -8,6 +8,9 @@ public interface AccountLinkService {
     /** Cancels older links of the same type, and emails a new one. */
     void send(User user, TokenType type);
 
+    /** Cancels older links of the same type, and returns a new one that the caller must deliver. Never log it. */
+    String create(User user, TokenType type);
+
     /** Returns the user of a working link without using it up, or refuses the link. */
     User find(String token, TokenType type);
 
